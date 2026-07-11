@@ -1,0 +1,203 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Check,
+  ExternalLink,
+  Loader2,
+  PlayCircle,
+  Share2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { VideoRow } from "@/components/VideoRow";
+import { useProgress } from "@/hooks/useProgress";
+import { formatDuration } from "@/lib/utils";
+import type { Path } from "@/lib/types";
+
+export default function PathPage() {
+  const { id } = useParams<{ id: string }>();
+  const [path, setPath] = useState<Path | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const { isWatched, toggle, count } = useProgress(id);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    fetch(`/api/path/${id}`)
+      .then(async (r) => {
+        if (!r.ok) throw new Error((await r.json()).error ?? "Nie znaleziono ścieżki");
+        return r.json();
+      })
+      .then(setPath)
+      .catch((e) => setError(String(e.message ?? e)));
+  }, [id]);
+
+  const allVideos = useMemo(
+    () => path?.modules.flatMap((m) => m.videos) ?? [],
+    [path]
+  );
+  const total = allVideos.length;
+  const totalSeconds = useMemo(
+    () => allVideos.reduce((s, v) => s + v.durationSec, 0),
+    [allVideos]
+  );
+  const pct = total ? Math.round((count / total) * 100) : 0;
+
+  function share() {
+    navigator.clipboard.writeText(window.location.href).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+
+  const watchAllUrl =
+    allVideos.length > 0
+      ? `https://www.youtube.com/watch_videos?video_ids=${allVideos
+          .map((v) => v.youtubeId)
+          .join(",")}`
+      : null;
+
+  return (
+    <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-8">
+      <header className="mb-8 flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-2 text-lg font-semibold">
+          <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
+            <PlayCircle className="size-5" />
+          </span>
+          SkillPath
+        </Link>
+        <Button variant="outline" size="sm" onClick={share}>
+          {copied ? <Check /> : <Share2 />}
+          {copied ? "Skopiowano" : "Udostępnij"}
+        </Button>
+      </header>
+
+      {error && (
+        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {error} ·{" "}
+          <Link href="/" className="underline">
+            wróć na stronę główną
+          </Link>
+        </div>
+      )}
+
+      {!path && !error && <PathSkeleton />}
+
+      {path && (
+        <>
+          {path.mock && (
+            <div className="mb-6 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
+              <strong>Tryb demo.</strong> To przykładowe dane. Dodaj klucze API
+              (Anthropic + YouTube), aby generować prawdziwe, spersonalizowane playlisty.
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">{path.profile.level}</Badge>
+            <Badge variant="secondary">{path.profile.hoursPerWeek} h / tydzień</Badge>
+            <Badge variant="secondary">~{formatDuration(totalSeconds)} materiału</Badge>
+          </div>
+
+          <h1 className="mt-3 text-3xl font-bold tracking-tight">
+            {path.profile.skill}
+          </h1>
+          <p className="mt-2 text-muted-foreground">{path.summary}</p>
+
+          <div className="mt-6 rounded-xl border bg-card p-5">
+            <div className="flex items-center justify-between text-sm">
+              <span className="font-medium">Twój postęp</span>
+              <span className="text-muted-foreground">
+                {count} z {total} obejrzanych · {pct}%
+              </span>
+            </div>
+            <Progress value={pct} className="mt-3" />
+            {watchAllUrl && (
+              <a href={watchAllUrl} target="_blank" rel="noopener noreferrer">
+                <Button variant="outline" size="sm" className="mt-4">
+                  <ExternalLink /> Otwórz całość w YouTube
+                </Button>
+              </a>
+            )}
+          </div>
+
+          <div className="mt-8 space-y-8">
+            {path.modules.map((mod) => {
+              const done = mod.videos.filter((v) => isWatched(v.youtubeId)).length;
+              const complete = mod.videos.length > 0 && done === mod.videos.length;
+              return (
+                <section key={mod.id}>
+                  <div className="mb-3 flex items-start gap-3">
+                    <span
+                      className={
+                        "mt-0.5 grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold " +
+                        (complete
+                          ? "bg-success text-success-foreground"
+                          : "bg-primary/10 text-primary")
+                      }
+                    >
+                      {complete ? <Check className="size-4" /> : mod.order + 1}
+                    </span>
+                    <div>
+                      <h2 className="font-semibold leading-tight">{mod.title}</h2>
+                      <p className="mt-0.5 text-sm text-muted-foreground">
+                        {mod.learningGoal}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="ml-10 space-y-2">
+                    {mod.videos.length === 0 && (
+                      <p className="text-sm text-muted-foreground">
+                        Brak dopasowanych filmów dla tego modułu.
+                      </p>
+                    )}
+                    {mod.videos.map((v) => (
+                      <VideoRow
+                        key={v.youtubeId}
+                        video={v}
+                        watched={isWatched(v.youtubeId)}
+                        onToggle={() => toggle(v.youtubeId)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+
+          <div className="mt-12 flex justify-center">
+            <Link href="/">
+              <Button variant="secondary">Zbuduj kolejną ścieżkę</Button>
+            </Link>
+          </div>
+        </>
+      )}
+    </main>
+  );
+}
+
+function PathSkeleton() {
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-2">
+        <Skeleton className="h-6 w-20" />
+        <Skeleton className="h-6 w-28" />
+      </div>
+      <Skeleton className="h-9 w-2/3" />
+      <Skeleton className="h-5 w-full" />
+      <Skeleton className="h-24 w-full" />
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="space-y-2 pt-4">
+          <Skeleton className="h-6 w-1/2" />
+          <Skeleton className="h-20 w-full" />
+        </div>
+      ))}
+      <div className="flex items-center justify-center gap-2 pt-6 text-sm text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" /> Ładuję ścieżkę…
+      </div>
+    </div>
+  );
+}

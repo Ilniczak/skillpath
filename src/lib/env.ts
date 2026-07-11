@@ -1,0 +1,28 @@
+/**
+ * Central place for reading server-side configuration.
+ * NONE of these values are ever exposed to the browser — this module
+ * must only be imported from server code (API routes / server components).
+ */
+
+export const env = {
+  anthropicKey: process.env.ANTHROPIC_API_KEY ?? "",
+  anthropicModel: process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5",
+  youtubeKey: process.env.YOUTUBE_API_KEY ?? "",
+
+  upstashUrl: process.env.UPSTASH_REDIS_REST_URL ?? "",
+  upstashToken: process.env.UPSTASH_REDIS_REST_TOKEN ?? "",
+
+  /** force demo data even when keys are present (handy in dev) */
+  forceMock: process.env.SKILLPATH_MOCK === "1",
+};
+
+export const hasAnthropic = env.anthropicKey.length > 0;
+export const hasYouTube = env.youtubeKey.length > 0;
+export const hasRedis = env.upstashUrl.length > 0 && env.upstashToken.length > 0;
+
+/**
+ * When true, the app serves realistic canned data instead of calling the
+ * paid APIs. This lets the whole flow be clicked through before any keys
+ * are configured.
+ */
+export const MOCK_MODE = env.forceMock || !hasAnthropic || !hasYouTube;

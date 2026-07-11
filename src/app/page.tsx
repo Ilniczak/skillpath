@@ -1,65 +1,129 @@
-import Image from "next/image";
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { ArrowRight, Film, ListChecks, PlayCircle, Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+const EXAMPLES = [
+  "Montaż wideo w DaVinci Resolve",
+  "Podstawy Pythona",
+  "Gra na gitarze akustycznej",
+  "Excel dla analityków",
+  "Rysowanie postaci",
+];
+
+const STEPS = [
+  {
+    icon: Sparkles,
+    title: "Krótki wywiad AI",
+    desc: "3–5 pytań o Twój poziom, cel i czas. Możesz też pominąć.",
+  },
+  {
+    icon: Film,
+    title: "Prawdziwe filmy",
+    desc: "Budujemy ścieżkę z istniejących, sprawdzonych filmów na YouTube — bez zmyślonych linków.",
+  },
+  {
+    icon: ListChecks,
+    title: "Śledzisz postęp",
+    desc: "Odhaczaj obejrzane, widź ile zostało i wracaj do nauki kiedy chcesz.",
+  },
+];
 
 export default function Home() {
+  const router = useRouter();
+  const [skill, setSkill] = useState("");
+
+  function start(value: string) {
+    const s = value.trim();
+    if (!s) return;
+    sessionStorage.setItem("skillpath:skill", s);
+    router.push("/interview");
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="flex-1">
+      <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
+        <div className="flex items-center gap-2 text-lg font-semibold">
+          <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
+            <PlayCircle className="size-5" />
+          </span>
+          SkillPath
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <span className="text-sm text-muted-foreground">Naucz się czegokolwiek</span>
+      </header>
+
+      <section className="mx-auto max-w-3xl px-6 pt-16 pb-10 text-center sm:pt-24">
+        <div className="mb-6 inline-flex items-center gap-2 rounded-full border bg-accent px-3 py-1 text-xs font-medium text-accent-foreground">
+          <Sparkles className="size-3.5" />
+          Spersonalizowana ścieżka z prawdziwych filmów
         </div>
-      </main>
-    </div>
+        <h1 className="text-balance text-4xl font-bold tracking-tight sm:text-6xl">
+          Czego chcesz się{" "}
+          <span className="bg-gradient-to-r from-primary to-fuchsia-500 bg-clip-text text-transparent">
+            nauczyć
+          </span>
+          ?
+        </h1>
+        <p className="mx-auto mt-5 max-w-xl text-pretty text-lg text-muted-foreground">
+          Wpisz umiejętność. AI ułoży kurs krok po kroku i zbuduje z niego gotową
+          playlistę YouTube — ze śledzeniem postępu.
+        </p>
+
+        <form
+          className="mx-auto mt-8 flex max-w-xl flex-col gap-3 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            start(skill);
+          }}
+        >
+          <Input
+            autoFocus
+            value={skill}
+            onChange={(e) => setSkill(e.target.value)}
+            placeholder="np. montaż wideo w DaVinci Resolve"
+            aria-label="Umiejętność, której chcesz się nauczyć"
+          />
+          <Button type="submit" size="lg" disabled={!skill.trim()} className="shrink-0">
+            Zacznij <ArrowRight />
+          </Button>
+        </form>
+
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+          {EXAMPLES.map((ex) => (
+            <button
+              key={ex}
+              onClick={() => start(ex)}
+              className="rounded-full border bg-card px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
+            >
+              {ex}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-5xl px-6 py-16">
+        <div className="grid gap-6 sm:grid-cols-3">
+          {STEPS.map((s) => (
+            <div key={s.title} className="rounded-xl border bg-card p-6">
+              <span className="grid size-11 place-items-center rounded-lg bg-primary/10 text-primary">
+                <s.icon className="size-5" />
+              </span>
+              <h3 className="mt-4 font-semibold">{s.title}</h3>
+              <p className="mt-1.5 text-sm text-muted-foreground">{s.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <footer className="border-t">
+        <div className="mx-auto max-w-5xl px-6 py-8 text-sm text-muted-foreground">
+          SkillPath · zbudowane na oficjalnym YouTube IFrame Player · filmy należą do
+          ich twórców
+        </div>
+      </footer>
+    </main>
   );
 }
