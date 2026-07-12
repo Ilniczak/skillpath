@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { LearnerProfileSchema, type LearnerProfile } from "@/lib/types";
 import { generatePath } from "@/lib/pipeline";
 import { savePath } from "@/lib/store";
-import { rateLimit, rateLimitRefund } from "@/lib/cache";
+import { cacheGet, cacheSet, rateLimit, rateLimitRefund } from "@/lib/cache";
 import { getUserFromRequest, serverAuthEnabled } from "@/lib/authServer";
 import { clientIp } from "@/lib/request";
 import { MOCK_MODE } from "@/lib/env";
+import { YouTubeQuotaError, secondsUntilQuotaReset } from "@/lib/youtube";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -13,6 +14,11 @@ export const maxDuration = 60;
 const PATHS_PER_MONTH = Number(process.env.PATHS_PER_MONTH ?? 3);
 /** circuit breaker: total real generations per day across the whole site */
 const GLOBAL_PATHS_PER_DAY = Number(process.env.GLOBAL_PATHS_PER_DAY ?? 200);
+
+/** set when YouTube reports quota exhausted; expires at the next quota reset */
+const QUOTA_DEAD_FLAG = "yt:quota-dead";
+const QUOTA_DEAD_MSG =
+  "Dzienny limit wyszukiwań YouTube jest wyczerpany — generowanie ścieżek wróci jutro rano. Twój limit nie został naliczony.";
 
 export async function POST(req: NextRequest) {
   const parsed = LearnerProfileSchema.safeParse(await req.json().catch(() => null));
@@ -31,6 +37,11 @@ export async function POST(req: NextRequest) {
       );
     }
     return generateAndSave(parsed.data, 0);
+  }
+
+  // fail fast while YouTube quota is dead — no Claude call, no quota charged
+  if (await cacheGet(QUOTA_DEAD_FLAG)) {
+    return NextResponse.json({ error: QUOTA_DEAD_MSG }, { status: 503 });
   }
 
   if (!serverAuthEnabled) {
@@ -79,15 +90,25 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  return generateAndSave(parsed.data, monthly.remaining);
+  return generateAndSave(parsed.data, monthly.remaining, userKey);
 }
 
-async function generateAndSave(profile: LearnerProfile, remaining: number) {
+async function generateAndSave(
+  profile: LearnerProfile,
+  remaining: number,
+  refundKey?: string
+) {
   try {
     const path = await generatePath(profile);
     await savePath(path);
     return NextResponse.json({ id: path.id, remaining });
   } catch (err) {
+    // a failed generation must not cost the user a monthly slot
+    if (refundKey) await rateLimitRefund(refundKey);
+    if (err instanceof YouTubeQuotaError) {
+      await cacheSet(QUOTA_DEAD_FLAG, true, secondsUntilQuotaReset());
+      return NextResponse.json({ error: QUOTA_DEAD_MSG }, { status: 503 });
+    }
     console.error("generate error", err);
     return NextResponse.json(
       { error: "Nie udało się zbudować ścieżki. Spróbuj ponownie." },

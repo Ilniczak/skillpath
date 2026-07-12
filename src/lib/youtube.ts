@@ -6,6 +6,30 @@ const SEARCH_URL = "https://www.googleapis.com/youtube/v3/search";
 const VIDEOS_URL = "https://www.googleapis.com/youtube/v3/videos";
 const SEARCH_TTL = 60 * 60 * 24 * 7; // 7 days — YT ToS allows metadata caching up to 30d
 
+/** Thrown when the daily YouTube API quota is exhausted (resets midnight PT). */
+export class YouTubeQuotaError extends Error {
+  constructor() {
+    super("YouTube daily quota exceeded");
+    this.name = "YouTubeQuotaError";
+  }
+}
+
+/** Seconds until the next YouTube quota reset (midnight PT ≈ 07:00 UTC), +10 min buffer. */
+export function secondsUntilQuotaReset(): number {
+  const now = new Date();
+  const reset = new Date(now);
+  reset.setUTCHours(7, 10, 0, 0);
+  if (reset <= now) reset.setUTCDate(reset.getUTCDate() + 1);
+  return Math.ceil((reset.getTime() - now.getTime()) / 1000);
+}
+
+function throwYouTubeError(kind: string, status: number, body: string): never {
+  if ((status === 403 || status === 429) && /quota|rate.?limit/i.test(body)) {
+    throw new YouTubeQuotaError();
+  }
+  throw new Error(`YouTube ${kind} failed: ${status} ${body}`);
+}
+
 /** Parse ISO-8601 (PT#H#M#S) duration into seconds. */
 export function parseDuration(iso: string): number {
   const m = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
@@ -30,7 +54,7 @@ async function searchIds(query: string, max = 12): Promise<string[]> {
       safeSearch: "moderate",
     });
     const res = await fetch(`${SEARCH_URL}?${params}`);
-    if (!res.ok) throw new Error(`YouTube search failed: ${res.status} ${await res.text()}`);
+    if (!res.ok) throwYouTubeError("search", res.status, await res.text());
     const data = await res.json();
     return (data.items ?? [])
       .map((it: { id?: { videoId?: string } }) => it.id?.videoId)
@@ -50,7 +74,7 @@ async function videoDetails(ids: string[]): Promise<VideoCandidate[]> {
       maxResults: "50",
     });
     const res = await fetch(`${VIDEOS_URL}?${params}`);
-    if (!res.ok) throw new Error(`YouTube videos failed: ${res.status} ${await res.text()}`);
+    if (!res.ok) throwYouTubeError("videos", res.status, await res.text());
     const data = await res.json();
     return (data.items ?? []).map(
       (v: {
