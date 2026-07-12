@@ -1,0 +1,75 @@
+<!--
+  SkillPath — szablon maila "Confirm signup".
+  Wklej CAŁOŚĆ w Supabase: Authentication → Emails → Confirm signup → Message body (HTML).
+  Temat (Subject): Potwierdź konto w SkillPath
+  Zmienna {{ .ConfirmationURL }} jest podmieniana przez Supabase na link aktywacyjny.
+  HTML jest "email-safe" (tabele + style inline), by poprawnie renderował się w Gmailu, Outlooku itd.
+-->
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Kliknij, aby potwierdzić adres i aktywować konto SkillPath.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#faf8f3;margin:0;padding:32px 12px;font-family:Helvetica,Arial,sans-serif;">
+  <tr>
+    <td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
+
+        <!-- wordmark -->
+        <tr>
+          <td style="padding:8px 4px 24px;">
+            <table role="presentation" cellpadding="0" cellspacing="0">
+              <tr>
+                <td style="background-color:#2a2521;border-radius:7px;width:30px;height:30px;text-align:center;vertical-align:middle;color:#faf8f3;font-size:13px;">&#9654;</td>
+                <td style="padding-left:10px;font-size:19px;font-weight:700;color:#2a2521;letter-spacing:-0.3px;">SkillPath</td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <!-- card -->
+        <tr>
+          <td style="background-color:#ffffff;border:1px solid #e7e2d9;border-radius:16px;padding:40px 36px;">
+            <p style="margin:0 0 14px;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#d8452a;">Jeszcze jeden krok</p>
+
+            <h1 style="margin:0 0 18px;font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1.15;font-weight:400;color:#2a2521;">
+              Potwierdź sw&oacute;j adres e-mail
+            </h1>
+
+            <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:#6b645b;">
+              Cze&sacute;&#263;! Dzi&#281;kujemy za za&#322;o&#380;enie konta w SkillPath. Kliknij poni&#380;szy przycisk, aby aktywowa&#263; konto i zacz&#261;&#263; zapisywa&#263; swoje &#347;cie&#380;ki nauki.
+            </p>
+
+            <!-- button -->
+            <table role="presentation" cellpadding="0" cellspacing="0">
+              <tr>
+                <td style="background-color:#d8452a;border-radius:10px;">
+                  <a href="{{ .ConfirmationURL }}" target="_blank"
+                     style="display:inline-block;padding:15px 34px;font-size:16px;font-weight:600;color:#ffffff;text-decoration:none;">
+                    Aktywuj konto &rarr;
+                  </a>
+                </td>
+              </tr>
+            </table>
+
+            <p style="margin:28px 0 8px;font-size:13px;line-height:1.6;color:#9a938a;">
+              Je&#347;li przycisk nie dzia&#322;a, wklej ten link w przegl&#261;darce:
+            </p>
+            <p style="margin:0;font-size:13px;line-height:1.5;word-break:break-all;">
+              <a href="{{ .ConfirmationURL }}" style="color:#d8452a;text-decoration:underline;">{{ .ConfirmationURL }}</a>
+            </p>
+          </td>
+        </tr>
+
+        <!-- footer -->
+        <tr>
+          <td style="padding:24px 8px;">
+            <p style="margin:0 0 6px;font-size:13px;line-height:1.6;color:#9a938a;">
+              Je&#347;li to nie Ty zak&#322;ada&#322;e&#347; konto, po prostu zignoruj t&#281; wiadomo&#347;&#263; &mdash; nic si&#281; nie stanie.
+            </p>
+            <p style="margin:0;font-size:12px;color:#b3aca2;">
+              SkillPath &middot; plan nauki zbudowany z YouTube
+            </p>
+          </td>
+        </tr>
+
+      </table>
+    </td>
+  </tr>
+</table>
