@@ -75,7 +75,11 @@ export async function generatePath(profile: LearnerProfile): Promise<Path> {
             profile.language,
             candidates,
             pickCount,
-            { difficulty: mod.difficulty, targetDurationMin: mod.targetDurationMin }
+            {
+              skill: profile.skill,
+              difficulty: mod.difficulty,
+              targetDurationMin: mod.targetDurationMin,
+            }
           );
         } catch (err) {
           console.error(`Re-ranking failed for module "${mod.title}", falling back to top-ranked candidates`, err);

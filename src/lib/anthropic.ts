@@ -126,7 +126,7 @@ export async function rerankVideos(
   language: string,
   candidates: VideoCandidate[],
   count: number,
-  context?: { difficulty?: Level; targetDurationMin?: number }
+  context?: { skill?: string; difficulty?: Level; targetDurationMin?: number }
 ): Promise<{ youtubeId: string; whyThisVideo: string }[]> {
   const pairRoles =
     count === 2
@@ -137,10 +137,15 @@ Dobierasz PARĘ o dwóch różnych rolach — filmy MUSZĄ się uzupełniać, ni
 Zwróć picks w tej kolejności: najpierw GŁÓWNY, potem UZUPEŁNIAJĄCY. Nigdy nie wybieraj dwóch filmów o niemal identycznym zakresie i formie — jeśli kandydaci nie pozwalają zbudować dobrej pary, wybierz jeden najlepszy film zamiast dwóch podobnych.`
       : "";
 
-  const system = `Jesteś kuratorem materiałów edukacyjnych. Wybierasz najlepsze filmy YouTube dla konkretnego celu nauki.
+  const skillGuard = context?.skill
+    ? `
+NAJWAŻNIEJSZA ZASADA: uczeń uczy się umiejętności "${context.skill}". ODRZUĆ każdego kandydata, który nie dotyczy tej umiejętności — nawet jeśli jego tytuł zawiera słowa pasujące do celu modułu (np. film o innym narzędziu, systemie czy dziedzinie, który przypadkiem używa podobnych słów). Lepiej zwrócić jeden film albo żadnego niż film nie na temat.`
+    : "";
+
+  const system = `Jesteś kuratorem materiałów edukacyjnych. Wybierasz najlepsze filmy YouTube dla konkretnego celu nauki.${skillGuard}
 Kryteria: trafność do celu, jakość dydaktyczna, aktualność, popularność (proxy jakości).
 Zwróć szczególną uwagę na dopasowanie do poziomu ucznia (nie wybieraj materiału zbyt zaawansowanego dla początkującego ani zbyt podstawowego dla zaawansowanego).${pairRoles}
-Wybierz maksymalnie ${count} filmów (mniej, jeśli lista jest krótsza lub nie da się zbudować zróżnicowanej pary). Dla każdego napisz jedno zdanie uzasadnienia w języku "${language}" ("dlaczego ten film").
+Wybierz maksymalnie ${count} filmów (mniej, jeśli lista jest krótsza, nie da się zbudować zróżnicowanej pary lub część kandydatów jest nie na temat). Dla każdego napisz jedno zdanie uzasadnienia w języku "${language}" ("dlaczego ten film").
 Używaj wyłącznie youtubeId z listy kandydatów. Zwróć TYLKO JSON.`;
 
   const list = candidates
@@ -159,7 +164,9 @@ Używaj wyłącznie youtubeId z listy kandydatów. Zwróć TYLKO JSON.`;
     ? `\nPoziom ucznia dla tego modułu: ${context.difficulty}.`
     : "";
 
-  const user = `Cel nauki modułu: "${learningGoal}"${difficultyLine}${targetLine}
+  const skillLine = context?.skill ? `\nUmiejętność (nadrzędny temat): "${context.skill}".` : "";
+
+  const user = `Cel nauki modułu: "${learningGoal}"${skillLine}${difficultyLine}${targetLine}
 
 Kandydaci:
 ${list}
