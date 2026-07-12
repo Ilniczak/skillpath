@@ -25,7 +25,7 @@ const STEPS = [
   },
   {
     title: "Kurs z prawdziwych filmów",
-    desc: "AI układa moduły i dobiera do nich istniejące, sprawdzone filmy z YouTube",
+    desc: "AI układa moduły i dobiera do nich istniejące, sprawdzone filmy z YouTube.",
   },
   {
     title: "Uczysz się i widzisz postęp",
