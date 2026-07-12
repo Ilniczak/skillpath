@@ -186,10 +186,6 @@ export default function Home() {
             </span>{" "}
             Prawdziwy postęp.
           </p>
-          <p className="mx-auto mt-6 max-w-lg text-lg text-muted-foreground">
-            Działające linki, wbudowany odtwarzacz i pętla „sprawdź, czy umiesz”.
-            Produkt, nie prompt.
-          </p>
           <button
             onClick={focusInput}
             className="group mt-10 inline-flex items-center gap-2 rounded-full bg-foreground px-7 py-3.5 font-medium text-background transition-colors hover:bg-primary"
