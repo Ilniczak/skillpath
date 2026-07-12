@@ -200,7 +200,10 @@ function LoginForm() {
 
 function translate(msg: string): string {
   if (/invalid login credentials/i.test(msg)) return "Nieprawidłowy e-mail lub hasło.";
+  if (/email address.*invalid|invalid.*email/i.test(msg))
+    return "Ten adres e-mail wygląda na nieprawidłowy — użyj istniejącej skrzynki.";
   if (/email not confirmed/i.test(msg)) return "Potwierdź najpierw e-mail — sprawdź skrzynkę.";
+  if (/rate limit|too many/i.test(msg)) return "Zbyt wiele prób — odczekaj chwilę i spróbuj ponownie.";
   if (/already registered/i.test(msg)) return "To konto już istnieje — zaloguj się.";
   if (/at least 6/i.test(msg)) return "Hasło musi mieć co najmniej 6 znaków.";
   if (/provider is not enabled/i.test(msg)) return "Logowanie Google nie jest jeszcze skonfigurowane.";
