@@ -94,7 +94,9 @@ export async function generateCurriculum(
   profile: LearnerProfile
 ): Promise<Curriculum> {
   const system = `Jesteś projektantem programów nauczania. Na podstawie profilu ucznia zaprojektuj curriculum z 4–8 modułów w logicznej kolejności (od podstaw do zaawansowanych zagadnień, dopasowane do poziomu).
-KLUCZOWE: dla każdego modułu podaj 1–2 ZAPYTANIA WYSZUKIWANIA do YouTube (searchQueries) — NIE podawaj linków ani nazw konkretnych filmów. Zapytania mają być takie, jakie realnie wpisałby uczeń, po języku profilu.
+KLUCZOWE: dla każdego modułu podaj DOKŁADNIE 2 ZAPYTANIA WYSZUKIWANIA do YouTube (searchQueries) — NIE podawaj linków ani nazw konkretnych filmów. Zapytania po języku profilu, takie jakie realnie wpisałby uczeń:
+1. pierwsze — konkretne zapytanie o temat tego modułu,
+2. drugie — nastawione na znalezienie OBSZERNEGO, PEŁNEGO kursu obejmującego temat (użyj fraz typu "pełny kurs", "kompletny kurs", "od podstaw", "cały kurs").
 Zwróć TYLKO obiekt JSON.`;
 
   const user = `Profil ucznia:

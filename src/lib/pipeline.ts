@@ -1,6 +1,6 @@
 import { MOCK_MODE } from "./env";
 import { generateCurriculum, rerankVideos } from "./anthropic";
-import { findCandidates, isLongVideo, isShortVideo } from "./youtube";
+import { findCandidatesForModule, isLongVideo, isShortVideo } from "./youtube";
 import { mockModules, mockSummary } from "./mock";
 import { newPathId } from "./store";
 import type { LearnerProfile, Module, Path, VideoCandidate, VideoItem } from "./types";
@@ -54,9 +54,12 @@ export async function generatePath(profile: LearnerProfile): Promise<Path> {
 
   const modules: Module[] = await Promise.all(
     curriculum.modules.map(async (mod, index): Promise<Module> => {
-      // MVP quota guard: one search query per module
-      const query = mod.searchQueries[0];
-      const candidates = await findCandidates(query, filters, mod.targetDurationMin);
+      // quota guard: query 2 ("full course") fires only when query 1 yields no long video
+      const candidates = await findCandidatesForModule(
+        mod.searchQueries,
+        filters,
+        mod.targetDurationMin
+      );
       const pickCount = Math.min(2, candidates.length);
 
       let videos: VideoItem[] = [];

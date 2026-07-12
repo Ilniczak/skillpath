@@ -265,3 +265,32 @@ export async function findCandidates(
     rank(details.filter((c) => c.embeddable && c.viewCount >= MIN_CREDIBLE_VIEWS))
   );
 }
+
+/**
+ * Module-level candidate search. Query 1 is topic-specific; query 2 (authored
+ * by the curriculum step as a "full course" query) fires ONLY when the first
+ * pool has no long comprehensive video — so a module whose niche lacks long
+ * courses gets a second chance at a proper MAIN video, while modules already
+ * covered pay no extra quota (search.list costs 100 units).
+ */
+export async function findCandidatesForModule(
+  queries: string[],
+  filters?: FilterOptions,
+  targetDurationMin?: number
+): Promise<VideoCandidate[]> {
+  const primary = await findCandidates(queries[0], filters, targetDurationMin);
+  if (queries.length < 2 || primary.some(isLongVideo)) return primary;
+
+  let secondary: VideoCandidate[] = [];
+  try {
+    secondary = await findCandidates(queries[1], filters, targetDurationMin);
+  } catch (err) {
+    // a failed follow-up search must never cost us the module
+    console.error(`Course-query search failed for "${queries[1]}"`, err);
+  }
+  if (secondary.length === 0) return primary;
+
+  const seen = new Set(primary.map((c) => c.youtubeId));
+  const merged = [...primary, ...secondary.filter((c) => !seen.has(c.youtubeId))];
+  return capWithDurationMix(rankByScore(merged, queries.join(" "), targetDurationMin));
+}
