@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight, Check, Play } from "lucide-react";
 import { Wordmark } from "@/components/Wordmark";
+import { AuthMenu } from "@/components/AuthMenu";
 import { cn } from "@/lib/utils";
 
 const EXAMPLES = [
@@ -66,6 +67,7 @@ export default function Home() {
             <span className="rounded-full border px-2.5 py-0.5 text-[0.7rem] font-medium uppercase tracking-wider">
               Beta
             </span>
+            <AuthMenu />
           </nav>
         </div>
       </div>

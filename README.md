@@ -34,6 +34,28 @@ cały flow (wywiad → generowanie → playlista → postęp) działa na danych 
    skopiuj REST URL i token. Bez tego cache/rate-limit działają w pamięci procesu.
 5. Restart: `npm run dev`.
 
+### Konta użytkowników (opcjonalne — Supabase)
+
+Bez konfiguracji funkcje kont są ukryte i aplikacja działa jak dotąd. Aby włączyć
+logowanie i zapisywanie kursów w profilu:
+
+1. https://supabase.com → **New project** (region EU, np. Frankfurt).
+2. **SQL Editor** → wklej zawartość [`supabase/setup.sql`](supabase/setup.sql) → **Run**
+   (tworzy tabelę `saved_paths` z politykami RLS — każdy użytkownik widzi tylko swoje).
+3. **Authentication → Sign In / Providers → Email** → wyłącz „Confirm email"
+   (najprościej na start; potwierdzenia można włączyć później).
+4. **Settings → API** → skopiuj do `.env.local` (i do env vars na Vercelu):
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
+   ```
+   To klucze publiczne (bezpieczne w przeglądarce) — dane chroni RLS.
+5. Restart. W nagłówku pojawi się „Zaloguj się", na stronie ścieżki „Zapisz w profilu",
+   a pod `/moje` — lista zapisanych kursów z synchronizacją postępu.
+
+Zapisany kurs przechowuje pełną kopię ścieżki w Postgresie, więc nie znika po
+wygaśnięciu 90-dniowego TTL anonimowych ścieżek w Redis.
+
 > Wskazówka: ustaw `SKILLPATH_MOCK=1` w `.env.local`, by wymusić tryb demo nawet z kluczami
 > (przydatne przy pracy nad UI, oszczędza quota).
 
