@@ -80,8 +80,8 @@ export default function Home() {
               Opanuj{" "}
               <span className="font-serif font-normal italic tracking-normal">każdą</span>
               <br />
-              umiejętność —<br />
-              <span className="text-muted-foreground">bez chaosu.</span>
+              umiejętność<br />
+              <span className="text-muted-foreground">bez przepłacania</span>
             </h1>
 
             <p className="mt-8 max-w-md text-lg leading-relaxed text-muted-foreground">
