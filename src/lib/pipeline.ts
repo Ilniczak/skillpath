@@ -81,6 +81,16 @@ export async function generatePath(profile: LearnerProfile): Promise<Path> {
     })
   );
 
+  // drop videos that already appeared in an earlier module (dedupe across path)
+  const seen = new Set<string>();
+  for (const mod of modules) {
+    mod.videos = mod.videos.filter((v) => {
+      if (seen.has(v.youtubeId)) return false;
+      seen.add(v.youtubeId);
+      return true;
+    });
+  }
+
   return {
     id,
     createdAt,

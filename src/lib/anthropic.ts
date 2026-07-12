@@ -55,19 +55,13 @@ async function completeJson<T>(
   const res = await getClient().messages.create({
     model: env.anthropicModel,
     max_tokens: maxTokens,
-    system,
-    messages: [
-      { role: "user", content: user },
-      // prefill nudges the model straight into JSON
-      { role: "assistant", content: "{" },
-    ],
+    system: `${system}\n\nOdpowiadaj wyłącznie surowym obiektem JSON — bez markdown, bez komentarza, bez tekstu przed ani po.`,
+    messages: [{ role: "user", content: user }],
   });
-  const text =
-    "{" +
-    res.content
-      .filter((b): b is Anthropic.TextBlock => b.type === "text")
-      .map((b) => b.text)
-      .join("");
+  const text = res.content
+    .filter((b): b is Anthropic.TextBlock => b.type === "text")
+    .map((b) => b.text)
+    .join("");
   return schema.parse(extractJson(text));
 }
 

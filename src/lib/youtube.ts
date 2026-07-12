@@ -26,6 +26,7 @@ async function searchIds(query: string, max = 12): Promise<string[]> {
       maxResults: String(max),
       videoEmbeddable: "true",
       relevanceLanguage: "pl",
+      regionCode: "PL",
       safeSearch: "moderate",
     });
     const res = await fetch(`${SEARCH_URL}?${params}`);
@@ -98,14 +99,39 @@ export function hardFilter(
   );
 }
 
-/** Full search → details → hard filter for a single query. */
+const byViews = (a: VideoCandidate, b: VideoCandidate) => b.viewCount - a.viewCount;
+
+/** Absolute credibility floor — never surface videos below this, even as a last resort. */
+const MIN_CREDIBLE_VIEWS = 1000;
+
+/**
+ * Full search → details → tiered filter for a single query.
+ * Results are always sorted by view count (quality proxy) and capped, so the
+ * re-ranker sees the strongest candidates first and never plain junk.
+ */
 export async function findCandidates(
   query: string,
   filters?: FilterOptions
 ): Promise<VideoCandidate[]> {
   const ids = await searchIds(query);
   const details = await videoDetails(ids);
-  const filtered = hardFilter(details, filters);
-  // fall back to unfiltered (but embeddable) if filters are too strict
-  return filtered.length >= 3 ? filtered : details.filter((c) => c.embeddable);
+
+  // 1. strict filters (preferred)
+  const strict = hardFilter(details, filters).sort(byViews);
+  if (strict.length >= 3) return strict.slice(0, 10);
+
+  // 2. relaxed, but still enforcing a real quality floor (drops tiny-view /
+  //    off-topic foreign clips that slip past a thin Polish result set)
+  const relaxed = hardFilter(details, {
+    minDurationSec: 120,
+    minViews: 2000,
+    maxAgeYears: (filters?.maxAgeYears ?? 8) + 4,
+  }).sort(byViews);
+  if (relaxed.length > 0) return relaxed.slice(0, 10);
+
+  // 3. last resort: best embeddable videos above the credibility floor
+  return details
+    .filter((c) => c.embeddable && c.viewCount >= MIN_CREDIBLE_VIEWS)
+    .sort(byViews)
+    .slice(0, 10);
 }

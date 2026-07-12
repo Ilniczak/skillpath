@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Loader2, PlayCircle, SkipForward } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Wordmark } from "@/components/Wordmark";
 import { cn } from "@/lib/utils";
 import { LEVELS, type InterviewQuestion, type LearnerProfile, type Level } from "@/lib/types";
 
@@ -128,15 +129,7 @@ export default function InterviewPage() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-1 flex-col px-6 py-8">
-      <button
-        onClick={() => router.push("/")}
-        className="mb-8 flex items-center gap-2 self-start text-lg font-semibold"
-      >
-        <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-          <PlayCircle className="size-5" />
-        </span>
-        SkillPath
-      </button>
+      <Wordmark className="mb-8 self-start" />
 
       {error && (
         <div className="mb-6 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">

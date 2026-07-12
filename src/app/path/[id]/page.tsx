@@ -3,14 +3,9 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import {
-  Check,
-  ExternalLink,
-  Loader2,
-  PlayCircle,
-  Share2,
-} from "lucide-react";
+import { Check, ExternalLink, Loader2, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Wordmark } from "@/components/Wordmark";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -64,12 +59,7 @@ export default function PathPage() {
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-8">
       <header className="mb-8 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2 text-lg font-semibold">
-          <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <PlayCircle className="size-5" />
-          </span>
-          SkillPath
-        </Link>
+        <Wordmark />
         <Button variant="outline" size="sm" onClick={share}>
           {copied ? <Check /> : <Share2 />}
           {copied ? "Skopiowano" : "Udostępnij"}
@@ -102,9 +92,7 @@ export default function PathPage() {
             <Badge variant="secondary">~{formatDuration(totalSeconds)} materiału</Badge>
           </div>
 
-          <h1 className="mt-3 text-3xl font-bold tracking-tight">
-            {path.profile.skill}
-          </h1>
+          <h1 className="display mt-3 text-4xl sm:text-5xl">{path.profile.skill}</h1>
           <p className="mt-2 text-muted-foreground">{path.summary}</p>
 
           <div className="mt-6 rounded-xl border bg-card p-5">

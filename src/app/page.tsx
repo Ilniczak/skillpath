@@ -2,33 +2,34 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowRight, Film, ListChecks, PlayCircle, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ArrowRight, Check, Play } from "lucide-react";
+import { Wordmark } from "@/components/Wordmark";
+import { cn } from "@/lib/utils";
 
 const EXAMPLES = [
-  "Montaż wideo w DaVinci Resolve",
-  "Podstawy Pythona",
-  "Gra na gitarze akustycznej",
+  "montaż w DaVinci Resolve",
+  "podstawy Pythona",
+  "gra na gitarze",
   "Excel dla analityków",
-  "Rysowanie postaci",
+];
+
+const MARQUEE = [
+  "Python", "Figma", "Gitara", "Excel", "Blender", "React", "Fotografia",
+  "DaVinci Resolve", "SQL", "Rysunek", "Copywriting", "Ableton", "Ogrodnictwo",
 ];
 
 const STEPS = [
   {
-    icon: Sparkles,
-    title: "Krótki wywiad AI",
-    desc: "3–5 pytań o Twój poziom, cel i czas. Możesz też pominąć.",
+    title: "Krótki wywiad",
+    desc: "3–5 pytań o Twój poziom, cel i czas w tygodniu. Możesz też pominąć i ruszyć od razu.",
   },
   {
-    icon: Film,
-    title: "Prawdziwe filmy",
-    desc: "Budujemy ścieżkę z istniejących, sprawdzonych filmów na YouTube — bez zmyślonych linków.",
+    title: "Kurs z prawdziwych filmów",
+    desc: "AI układa moduły i dobiera do nich istniejące, sprawdzone filmy z YouTube — zero zmyślonych linków.",
   },
   {
-    icon: ListChecks,
-    title: "Śledzisz postęp",
-    desc: "Odhaczaj obejrzane, widź ile zostało i wracaj do nauki kiedy chcesz.",
+    title: "Uczysz się i widzisz postęp",
+    desc: "Oglądasz w jednym miejscu, odhaczasz ukończone, wracasz kiedy chcesz. Ścieżkę udostępnisz linkiem.",
   },
 ];
 
@@ -43,87 +44,237 @@ export default function Home() {
     router.push("/interview");
   }
 
+  function focusInput() {
+    const el = document.getElementById("skill-input");
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    (el as HTMLInputElement | null)?.focus();
+  }
+
   return (
     <main className="flex-1">
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
-        <div className="flex items-center gap-2 text-lg font-semibold">
-          <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <PlayCircle className="size-5" />
-          </span>
-          SkillPath
+      {/* ── top bar ─────────────────────────────────────────────── */}
+      <div className="sticky top-0 z-30 border-b border-border/70 bg-background/80 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+          <Wordmark href={null} />
+          <nav className="flex items-center gap-5 text-sm text-muted-foreground">
+            <a href="#jak" className="hidden transition-colors hover:text-foreground sm:inline">
+              Jak to działa
+            </a>
+            <a href="#podglad" className="hidden transition-colors hover:text-foreground sm:inline">
+              Podgląd
+            </a>
+            <span className="rounded-full border px-2.5 py-0.5 text-[0.7rem] font-medium uppercase tracking-wider">
+              Beta
+            </span>
+          </nav>
         </div>
-        <span className="text-sm text-muted-foreground">Naucz się czegokolwiek</span>
-      </header>
+      </div>
 
-      <section className="mx-auto max-w-3xl px-6 pt-16 pb-10 text-center sm:pt-24">
-        <div className="mb-6 inline-flex items-center gap-2 rounded-full border bg-accent px-3 py-1 text-xs font-medium text-accent-foreground">
-          <Sparkles className="size-3.5" />
-          Spersonalizowana ścieżka z prawdziwych filmów
-        </div>
-        <h1 className="text-balance text-4xl font-bold tracking-tight sm:text-6xl">
-          Czego chcesz się{" "}
-          <span className="bg-gradient-to-r from-primary to-fuchsia-500 bg-clip-text text-transparent">
-            nauczyć
-          </span>
-          ?
-        </h1>
-        <p className="mx-auto mt-5 max-w-xl text-pretty text-lg text-muted-foreground">
-          Wpisz umiejętność. AI ułoży kurs krok po kroku i zbuduje z niego gotową
-          playlistę YouTube — ze śledzeniem postępu.
-        </p>
+      {/* ── hero ────────────────────────────────────────────────── */}
+      <section className="mx-auto max-w-6xl px-6">
+        <div className="grid items-center gap-14 py-16 sm:py-24 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-7">
+            <p className="eyebrow text-primary">Plan nauki zbudowany z YouTube</p>
 
-        <form
-          className="mx-auto mt-8 flex max-w-xl flex-col gap-3 sm:flex-row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            start(skill);
-          }}
-        >
-          <Input
-            autoFocus
-            value={skill}
-            onChange={(e) => setSkill(e.target.value)}
-            placeholder="np. montaż wideo w DaVinci Resolve"
-            aria-label="Umiejętność, której chcesz się nauczyć"
-          />
-          <Button type="submit" size="lg" disabled={!skill.trim()} className="shrink-0">
-            Zacznij <ArrowRight />
-          </Button>
-        </form>
+            <h1 className="display mt-6 text-[clamp(2.75rem,8vw,5.25rem)]">
+              Opanuj{" "}
+              <span className="font-serif font-normal italic tracking-normal">każdą</span>
+              <br />
+              umiejętność —<br />
+              <span className="text-muted-foreground">bez chaosu.</span>
+            </h1>
 
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-          {EXAMPLES.map((ex) => (
-            <button
-              key={ex}
-              onClick={() => start(ex)}
-              className="rounded-full border bg-card px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
+            <p className="mt-8 max-w-md text-lg leading-relaxed text-muted-foreground">
+              Wpisz, czego chcesz się nauczyć. Dostajesz kurs krok po kroku z prawdziwych,
+              sprawdzonych filmów — poukładany i ze śledzeniem postępu.
+            </p>
+
+            <form
+              className="mt-10 max-w-lg"
+              onSubmit={(e) => {
+                e.preventDefault();
+                start(skill);
+              }}
             >
-              {ex}
-            </button>
-          ))}
+              <div className="flex items-center gap-3 border-b-2 border-foreground pb-3 transition-colors focus-within:border-primary">
+                <input
+                  id="skill-input"
+                  value={skill}
+                  onChange={(e) => setSkill(e.target.value)}
+                  placeholder="np. montaż wideo w DaVinci Resolve"
+                  aria-label="Umiejętność, której chcesz się nauczyć"
+                  className="w-full bg-transparent text-lg outline-none placeholder:text-muted-foreground/60"
+                />
+                <button
+                  type="submit"
+                  disabled={!skill.trim()}
+                  aria-label="Zbuduj ścieżkę"
+                  className="grid size-12 shrink-0 place-items-center rounded-full bg-foreground text-background transition-colors hover:bg-primary disabled:opacity-25"
+                >
+                  <ArrowRight className="size-5" />
+                </button>
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm">
+                <span className="text-muted-foreground">Wypróbuj:</span>
+                {EXAMPLES.map((ex, i) => (
+                  <span key={ex} className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => start(ex)}
+                      className="text-foreground/80 underline-offset-4 transition-colors hover:text-primary hover:underline"
+                    >
+                      {ex}
+                    </button>
+                    {i < EXAMPLES.length - 1 && <span className="text-border">/</span>}
+                  </span>
+                ))}
+              </div>
+            </form>
+          </div>
+
+          <div id="podglad" className="lg:col-span-5">
+            <PathPreview />
+          </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-5xl px-6 py-16">
-        <div className="grid gap-6 sm:grid-cols-3">
-          {STEPS.map((s) => (
-            <div key={s.title} className="rounded-xl border bg-card p-6">
-              <span className="grid size-11 place-items-center rounded-lg bg-primary/10 text-primary">
-                <s.icon className="size-5" />
+      {/* ── moving skill band ───────────────────────────────────── */}
+      <div className="overflow-hidden border-y border-border/70 bg-secondary/50 py-4">
+        <div className="flex w-max animate-[marquee_38s_linear_infinite] items-center gap-8 pr-8">
+          {[...MARQUEE, ...MARQUEE].map((s, i) => (
+            <span key={i} className="flex items-center gap-8 text-lg font-medium text-muted-foreground">
+              {s}
+              <span className="text-primary">✳</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* ── how it works ────────────────────────────────────────── */}
+      <section id="jak" className="mx-auto max-w-6xl px-6 py-20 sm:py-28">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <p className="eyebrow text-primary">Jak to działa</p>
+            <h2 className="display mt-4 max-w-xl text-4xl sm:text-5xl">
+              Od pomysłu do pierwszej lekcji w minutę.
+            </h2>
+          </div>
+        </div>
+
+        <div className="mt-12 grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-3">
+          {STEPS.map((s, i) => (
+            <div key={s.title} className="flex flex-col bg-background p-8">
+              <span className="font-serif text-6xl leading-none text-primary">
+                0{i + 1}
               </span>
-              <h3 className="mt-4 font-semibold">{s.title}</h3>
-              <p className="mt-1.5 text-sm text-muted-foreground">{s.desc}</p>
+              <h3 className="mt-8 text-xl font-semibold tracking-tight">{s.title}</h3>
+              <p className="mt-3 text-muted-foreground">{s.desc}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <footer className="border-t">
-        <div className="mx-auto max-w-5xl px-6 py-8 text-sm text-muted-foreground">
-          SkillPath · zbudowane na oficjalnym YouTube IFrame Player · filmy należą do
-          ich twórców
+      {/* ── manifesto ───────────────────────────────────────────── */}
+      <section className="border-t border-border/70 bg-secondary/40">
+        <div className="mx-auto max-w-4xl px-6 py-24 text-center sm:py-32">
+          <p className="display text-3xl sm:text-5xl">
+            Nie kolejna roadmapa od AI.
+            <br />
+            <span className="font-serif font-normal italic text-primary">
+              Prawdziwe filmy.
+            </span>{" "}
+            Prawdziwy postęp.
+          </p>
+          <p className="mx-auto mt-6 max-w-lg text-lg text-muted-foreground">
+            Działające linki, wbudowany odtwarzacz i pętla „sprawdź, czy umiesz”.
+            Produkt, nie prompt.
+          </p>
+          <button
+            onClick={focusInput}
+            className="group mt-10 inline-flex items-center gap-2 rounded-full bg-foreground px-7 py-3.5 font-medium text-background transition-colors hover:bg-primary"
+          >
+            Zbuduj swoją ścieżkę
+            <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+          </button>
+        </div>
+      </section>
+
+      {/* ── footer ──────────────────────────────────────────────── */}
+      <footer className="border-t border-border/70">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-6 py-10 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <Wordmark href={null} className="text-foreground" />
+          <p className="max-w-md sm:text-right">
+            Zbudowane na oficjalnym YouTube IFrame Player. Filmy należą do ich twórców.
+          </p>
         </div>
       </footer>
     </main>
+  );
+}
+
+/* ── faux product preview (editorial) ──────────────────────────── */
+
+const PREVIEW_MODULES = [
+  { n: 1, title: "Fundamenty i instalacja", time: "42 min", done: true },
+  { n: 2, title: "Zmienne, typy, pętle", time: "1 h 05", done: true },
+  { n: 3, title: "Pierwszy skrypt w praktyce", time: "38 min", done: false },
+  { n: 4, title: "Praca z plikami i danymi", time: "55 min", done: false },
+];
+
+function PathPreview() {
+  return (
+    <div className="relative">
+      <div className="absolute -right-3 -top-3 -z-10 hidden h-full w-full rounded-2xl border border-primary/30 bg-accent/30 sm:block" />
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-[0_30px_60px_-30px_rgba(30,20,10,0.35)]">
+        <div className="flex items-center justify-between border-b px-5 py-4">
+          <div>
+            <p className="eyebrow text-muted-foreground">Twoja ścieżka</p>
+            <p className="mt-1 font-serif text-2xl leading-none">Podstawy Pythona</p>
+          </div>
+          <span className="rounded-full bg-success/15 px-2.5 py-1 text-xs font-medium text-success">
+            50% ukończone
+          </span>
+        </div>
+
+        <div className="px-5 pb-3 pt-4">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+            <div className="h-full w-1/2 rounded-full bg-primary" />
+          </div>
+        </div>
+
+        <ul className="divide-y">
+          {PREVIEW_MODULES.map((m) => (
+            <li key={m.n} className="flex items-center gap-3 px-5 py-3.5">
+              <span
+                className={cn(
+                  "grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold",
+                  m.done
+                    ? "bg-success text-success-foreground"
+                    : "bg-secondary text-muted-foreground"
+                )}
+              >
+                {m.done ? <Check className="size-4" /> : m.n}
+              </span>
+              <span
+                className={cn(
+                  "flex-1 truncate text-sm",
+                  m.done && "text-muted-foreground line-through"
+                )}
+              >
+                {m.title}
+              </span>
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Play className="size-3 fill-current" />
+                {m.time}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="mt-4 text-center text-sm text-muted-foreground">
+        Tak wygląda gotowa ścieżka — moduły, filmy i Twój postęp.
+      </p>
+    </div>
   );
 }
