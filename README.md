@@ -42,19 +42,38 @@ logowanie i zapisywanie kursów w profilu:
 1. https://supabase.com → **New project** (region EU, np. Frankfurt).
 2. **SQL Editor** → wklej zawartość [`supabase/setup.sql`](supabase/setup.sql) → **Run**
    (tworzy tabelę `saved_paths` z politykami RLS — każdy użytkownik widzi tylko swoje).
-3. **Authentication → Sign In / Providers → Email** → wyłącz „Confirm email"
-   (najprościej na start; potwierdzenia można włączyć później).
-4. **Settings → API** → skopiuj do `.env.local` (i do env vars na Vercelu):
+3. **Settings → API** → skopiuj do `.env.local` (i do env vars na Vercelu):
    ```
    NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...   # albo starsze: NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
    ```
    To klucze publiczne (bezpieczne w przeglądarce) — dane chroni RLS.
+4. **Authentication → URL Configuration**:
+   - **Site URL**: adres produkcyjny (np. `https://skillpath-xxxx.vercel.app`)
+   - **Redirect URLs**: dodaj `http://localhost:3000/auth/callback` oraz
+     `https://<twoja-domena>/auth/callback` — bez tego link z maila i powrót z
+     Google zostaną odrzucone.
 5. Restart. W nagłówku pojawi się „Zaloguj się", na stronie ścieżki „Zapisz w profilu",
    a pod `/moje` — lista zapisanych kursów z synchronizacją postępu.
 
 Zapisany kurs przechowuje pełną kopię ścieżki w Postgresie, więc nie znika po
 wygaśnięciu 90-dniowego TTL anonimowych ścieżek w Redis.
+
+#### Potwierdzanie e-maili
+**Authentication → Sign In / Providers → Email** → włącz **„Confirm email"**.
+Po rejestracji użytkownik dostaje link (kieruje na `/auth/callback`), a aplikacja
+pokazuje ekran „Sprawdź skrzynkę". Bez tego konto aktywuje się od razu.
+
+#### Logowanie przez Google
+1. [Google Cloud Console](https://console.cloud.google.com) → **APIs & Services →
+   OAuth consent screen** (typ „External", uzupełnij nazwę + e-mail).
+2. **Credentials → Create credentials → OAuth client ID** → typ **Web application**.
+   W **Authorized redirect URIs** wklej adres z panelu Supabase
+   (**Authentication → Providers → Google** pokazuje go jako „Callback URL",
+   format `https://<projekt>.supabase.co/auth/v1/callback`).
+3. Skopiuj **Client ID** i **Client secret** → wklej w Supabase (Providers → Google)
+   i przełącz provider na **Enabled**.
+4. Gotowe — przycisk „Kontynuuj z Google" zadziała bez zmian w kodzie.
 
 > Wskazówka: ustaw `SKILLPATH_MOCK=1` w `.env.local`, by wymusić tryb demo nawet z kluczami
 > (przydatne przy pracy nad UI, oszczędza quota).
