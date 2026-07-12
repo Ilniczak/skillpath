@@ -2,10 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Loader2, SkipForward } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, LogIn, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Wordmark } from "@/components/Wordmark";
+import { supabase } from "@/lib/supabase";
+import { useUser } from "@/hooks/useUser";
 import { cn } from "@/lib/utils";
 import { LEVELS, type InterviewQuestion, type LearnerProfile, type Level } from "@/lib/types";
 
@@ -46,6 +48,7 @@ function buildProfile(
 
 export default function InterviewPage() {
   const router = useRouter();
+  const { user, authEnabled } = useUser();
   const [skill, setSkill] = useState("");
   const [questions, setQuestions] = useState<InterviewQuestion[] | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
@@ -81,16 +84,33 @@ export default function InterviewPage() {
   const current = questions?.[step];
   const isLast = questions ? step === questions.length - 1 : false;
 
+  // real generation requires an account (demo/mock stays open)
+  const needsLogin = authEnabled && !user && !mock;
+
   async function generate(profile: LearnerProfile) {
+    if (needsLogin) {
+      router.push("/login?next=/interview");
+      return;
+    }
     setGenerating(true);
     setError(null);
     try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (supabase) {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (token) headers.Authorization = `Bearer ${token}`;
+      }
       const r = await fetch("/api/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify(profile),
       });
       const data = await r.json();
+      if (r.status === 401) {
+        router.push("/login?next=/interview");
+        return;
+      }
       if (!r.ok) throw new Error(data.error ?? "Błąd generowania");
       router.push(`/path/${data.id}`);
     } catch (e) {
@@ -160,6 +180,11 @@ export default function InterviewPage() {
           <p className="mb-1 text-sm text-muted-foreground">
             Nauka: <span className="font-medium text-foreground">{skill}</span>
           </p>
+          {needsLogin && (
+            <p className="text-xs text-muted-foreground">
+              Wygenerowanie ścieżki wymaga darmowego konta — poprosimy o logowanie na końcu.
+            </p>
+          )}
 
           <div className="flex flex-1 flex-col justify-center py-6">
             <h2 className="text-2xl font-semibold tracking-tight">{current.text}</h2>
@@ -209,7 +234,11 @@ export default function InterviewPage() {
                 <SkipForward /> Pomiń wywiad
               </Button>
               {isLast ? (
-                <Button onClick={finish}>Zbuduj ścieżkę <ArrowRight /></Button>
+                needsLogin ? (
+                  <Button onClick={finish}><LogIn /> Zaloguj się i zbuduj ścieżkę</Button>
+                ) : (
+                  <Button onClick={finish}>Zbuduj ścieżkę <ArrowRight /></Button>
+                )
               ) : (
                 <Button variant="secondary" onClick={() => setStep((s) => s + 1)}>
                   Dalej <ArrowRight />

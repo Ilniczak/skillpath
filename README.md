@@ -34,10 +34,11 @@ cały flow (wywiad → generowanie → playlista → postęp) działa na danych 
    skopiuj REST URL i token. Bez tego cache/rate-limit działają w pamięci procesu.
 5. Restart: `npm run dev`.
 
-### Konta użytkowników (opcjonalne — Supabase)
+### Konta użytkowników (Supabase)
 
-Bez konfiguracji funkcje kont są ukryte i aplikacja działa jak dotąd. Aby włączyć
-logowanie i zapisywanie kursów w profilu:
+Bez konfiguracji funkcje kont są ukryte, a aplikacja działa tylko w trybie demo —
+**generowanie prawdziwych ścieżek wymaga zalogowanego użytkownika**, więc na
+produkcji Supabase jest obowiązkowy. Aby włączyć konta:
 
 1. https://supabase.com → **New project** (region EU, np. Frankfurt).
 2. **SQL Editor** → wklej zawartość [`supabase/setup.sql`](supabase/setup.sql) → **Run**
@@ -58,6 +59,17 @@ logowanie i zapisywanie kursów w profilu:
 
 Zapisany kurs przechowuje pełną kopię ścieżki w Postgresie, więc nie znika po
 wygaśnięciu 90-dniowego TTL anonimowych ścieżek w Redis.
+
+### Limity użycia (ochrona tokenów)
+
+- **Generowanie ścieżek** — tylko dla zalogowanych, `PATHS_PER_MONTH` (domyślnie 3)
+  na użytkownika w miesiącu kalendarzowym.
+- **Wywiad** — otwarty dla wszystkich, ale `INTERVIEWS_PER_DAY` (domyślnie 10) na IP
+  dziennie; wynik dla tej samej umiejętności i języka jest cache'owany 7 dni, więc
+  popularne hasła nie kosztują tokenów. Wywiad używa tańszego modelu
+  (`ANTHROPIC_INTERVIEW_MODEL`, domyślnie Haiku).
+- **Bezpiecznik globalny** — `GLOBAL_PATHS_PER_DAY` (domyślnie 200) generacji na dobę
+  łącznie dla całego serwisu; po przekroczeniu API odpowiada 429 do końca dnia.
 
 #### Potwierdzanie e-maili
 **Authentication → Sign In / Providers → Email** → włącz **„Confirm email"**.
@@ -101,8 +113,8 @@ src/
     interview/page.tsx       wywiad (klikalne opcje, „pomiń")
     path/[id]/page.tsx       playlista + player + postęp
     api/
-      interview/route.ts     Claude: pytania wywiadu
-      generate/route.ts      pipeline + rate limit per IP
+      interview/route.ts     Claude: pytania wywiadu (cache + limit IP)
+      generate/route.ts      pipeline + auth + limit miesięczny/globalny
       path/[id]/route.ts     odczyt zapisanej ścieżki
   lib/
     types.ts    schematy zod + typy       anthropic.ts  klient + prompty

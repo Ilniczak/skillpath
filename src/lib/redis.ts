@@ -42,4 +42,10 @@ export const memoryStore = {
     mem.set(key, { value: next, expiresAt });
     return next;
   },
+  decr(key: string) {
+    const existing = mem.get(key);
+    const current = this.get<number>(key);
+    if (current === null) return;
+    mem.set(key, { value: current - 1, expiresAt: existing?.expiresAt ?? null });
+  },
 };

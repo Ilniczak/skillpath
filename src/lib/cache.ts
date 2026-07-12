@@ -67,3 +67,17 @@ export async function rateLimit(
   }
   return { ok: count <= limit, remaining: Math.max(0, limit - count), limit };
 }
+
+/**
+ * Give back one slot consumed by rateLimit — used when a later, unrelated
+ * check rejects the request (e.g. the global circuit breaker) so the user's
+ * own quota isn't charged for an attempt that never ran.
+ */
+export async function rateLimitRefund(identifier: string): Promise<void> {
+  const key = `rl:${identifier}`;
+  if (redis) {
+    await redis.decr(key);
+    return;
+  }
+  memoryStore.decr(key);
+}

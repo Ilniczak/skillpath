@@ -51,10 +51,11 @@ async function completeJson<T>(
   system: string,
   user: string,
   schema: z.ZodType<T>,
-  maxTokens = 2000
+  maxTokens = 2000,
+  model: string = env.anthropicModel
 ): Promise<T> {
   const res = await getClient().messages.create({
-    model: env.anthropicModel,
+    model,
     max_tokens: maxTokens,
     system: `${system}\n\nOdpowiadaj wyłącznie surowym obiektem JSON — bez markdown, bez komentarza, bez tekstu przed ani po.`,
     messages: [{ role: "user", content: user }],
@@ -85,7 +86,7 @@ Zasady:
 Zwróć JSON w formacie:
 {"questions":[{"id":"level","text":"...","type":"single_select","options":["...","..."],"maps":"level"}]}`;
 
-  return completeJson(system, user, InterviewSchema, 1500);
+  return completeJson(system, user, InterviewSchema, 1500, env.anthropicInterviewModel);
 }
 
 /* -------------------------------- curriculum -------------------------------- */

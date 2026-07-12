@@ -7,6 +7,9 @@
 export const env = {
   anthropicKey: process.env.ANTHROPIC_API_KEY ?? "",
   anthropicModel: process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5",
+  /** interview is a simple task — a small model keeps its per-request cost low */
+  anthropicInterviewModel:
+    process.env.ANTHROPIC_INTERVIEW_MODEL ?? "claude-haiku-4-5-20251001",
   youtubeKey: process.env.YOUTUBE_API_KEY ?? "",
 
   upstashUrl: process.env.UPSTASH_REDIS_REST_URL ?? "",
