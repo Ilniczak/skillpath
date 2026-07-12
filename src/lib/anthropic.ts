@@ -126,10 +126,19 @@ export async function rerankVideos(
   count: number,
   context?: { difficulty?: Level; targetDurationMin?: number }
 ): Promise<{ youtubeId: string; whyThisVideo: string }[]> {
+  const pairRoles =
+    count === 2
+      ? `
+Dobierasz PARĘ o dwóch różnych rolach — filmy MUSZĄ się uzupełniać, nie dublować:
+1. GŁÓWNY: obszerny, kompleksowy materiał pokrywający cały temat modułu — preferuj zdecydowanie dłuższe filmy (idealnie 60+ minut, pełny kurs/wykład). To fundament modułu.
+2. UZUPEŁNIAJĄCY: wyraźnie krótszy materiał (kilka–kilkanaście minut) o innym charakterze: podsumowanie, ćwiczenie praktyczne, projekt do samodzielnego wykonania, szybka powtórka lub typowe błędy.
+Zwróć picks w tej kolejności: najpierw GŁÓWNY, potem UZUPEŁNIAJĄCY. Nigdy nie wybieraj dwóch filmów o niemal identycznym zakresie i formie — jeśli kandydaci nie pozwalają zbudować dobrej pary, wybierz jeden najlepszy film zamiast dwóch podobnych.`
+      : "";
+
   const system = `Jesteś kuratorem materiałów edukacyjnych. Wybierasz najlepsze filmy YouTube dla konkretnego celu nauki.
 Kryteria: trafność do celu, jakość dydaktyczna, aktualność, popularność (proxy jakości).
-Zwróć szczególną uwagę na dopasowanie do poziomu ucznia (nie wybieraj materiału zbyt zaawansowanego dla początkującego ani zbyt podstawowego dla zaawansowanego) oraz na długość filmu względem czasu, jaki uczeń realnie ma na ten moduł — zbyt długi lub zbyt krótki film to gorszy wybór, nawet jeśli jest popularny.
-Wybierz DOKŁADNIE ${count} najlepszych filmów (lub mniej, jeśli lista jest krótsza). Dla każdego napisz jedno zdanie uzasadnienia w języku "${language}" ("dlaczego ten film").
+Zwróć szczególną uwagę na dopasowanie do poziomu ucznia (nie wybieraj materiału zbyt zaawansowanego dla początkującego ani zbyt podstawowego dla zaawansowanego).${pairRoles}
+Wybierz maksymalnie ${count} filmów (mniej, jeśli lista jest krótsza lub nie da się zbudować zróżnicowanej pary). Dla każdego napisz jedno zdanie uzasadnienia w języku "${language}" ("dlaczego ten film").
 Używaj wyłącznie youtubeId z listy kandydatów. Zwróć TYLKO JSON.`;
 
   const list = candidates

@@ -182,6 +182,54 @@ function rankByScore(
     .map((s) => s.candidate);
 }
 
+/* ------------------------- duration-role thresholds ------------------------- */
+/*
+ * Each module ideally pairs a MAIN video (long, comprehensive — a full
+ * course/lecture) with a COMPLEMENT (short summary/exercise). These bounds
+ * classify candidates into those roles; the exports are reused by the
+ * pipeline's no-AI fallback so both selection paths share one definition.
+ */
+export const LONG_VIDEO_MIN_SEC = 45 * 60;
+export const SHORT_VIDEO_MAX_SEC = 30 * 60;
+
+export const isLongVideo = (c: VideoCandidate) => c.durationSec >= LONG_VIDEO_MIN_SEC;
+export const isShortVideo = (c: VideoCandidate) => c.durationSec <= SHORT_VIDEO_MAX_SEC;
+
+/**
+ * Cap the ranked list while guaranteeing duration diversity: at least two
+ * long (comprehensive) and two short (summary/exercise) candidates survive
+ * whenever they exist at all, so the AI re-ranker always has material to
+ * build a complementary long+short pair instead of two near-duplicates.
+ */
+function capWithDurationMix(ranked: VideoCandidate[], cap = 10): VideoCandidate[] {
+  if (ranked.length <= cap) return ranked;
+  const head = ranked.slice(0, cap);
+  const tail = ranked.slice(cap);
+
+  for (const [pred, other] of [
+    [isLongVideo, isShortVideo],
+    [isShortVideo, isLongVideo],
+  ] as const) {
+    let have = head.filter(pred).length;
+    for (const c of tail) {
+      if (have >= 2) break;
+      if (!pred(c)) continue;
+      // evict the lowest-ranked head item that is neither the kind we're
+      // adding nor one of the other bucket's protected minimum
+      for (let i = head.length - 1; i >= 0; i--) {
+        const h = head[i];
+        if (pred(h)) continue;
+        if (other(h) && head.filter(other).length <= 2) continue;
+        head.splice(i, 1);
+        head.push(c);
+        have++;
+        break;
+      }
+    }
+  }
+  return head;
+}
+
 /**
  * Full search → details → tiered filter for a single query.
  * Candidates are scored (relevance + duration fit + soft PL preference +
@@ -199,7 +247,7 @@ export async function findCandidates(
 
   // 1. strict filters (preferred)
   const strict = rank(hardFilter(details, filters));
-  if (strict.length >= 3) return strict.slice(0, 10);
+  if (strict.length >= 3) return capWithDurationMix(strict);
 
   // 2. relaxed, but still enforcing a real quality floor (drops tiny-view /
   //    off-topic foreign clips that slip past a thin Polish result set)
@@ -210,11 +258,10 @@ export async function findCandidates(
       maxAgeYears: (filters?.maxAgeYears ?? 8) + 4,
     })
   );
-  if (relaxed.length > 0) return relaxed.slice(0, 10);
+  if (relaxed.length > 0) return capWithDurationMix(relaxed);
 
   // 3. last resort: best embeddable videos above the credibility floor
-  return rank(details.filter((c) => c.embeddable && c.viewCount >= MIN_CREDIBLE_VIEWS)).slice(
-    0,
-    10
+  return capWithDurationMix(
+    rank(details.filter((c) => c.embeddable && c.viewCount >= MIN_CREDIBLE_VIEWS))
   );
 }

@@ -1,9 +1,9 @@
 import { MOCK_MODE } from "./env";
 import { generateCurriculum, rerankVideos } from "./anthropic";
-import { findCandidates } from "./youtube";
+import { findCandidates, isLongVideo, isShortVideo } from "./youtube";
 import { mockModules, mockSummary } from "./mock";
 import { newPathId } from "./store";
-import type { LearnerProfile, Module, Path, VideoItem } from "./types";
+import type { LearnerProfile, Module, Path, VideoCandidate, VideoItem } from "./types";
 
 // difficulty-aware filter thresholds
 function filtersFor(profile: LearnerProfile) {
@@ -12,6 +12,20 @@ function filtersFor(profile: LearnerProfile) {
     minViews: profile.level === "advanced" ? 5_000 : 10_000,
     maxAgeYears: 8,
   };
+}
+
+/**
+ * No-AI substitute for the re-ranker, mirroring its pairing rules: MAIN =
+ * best-ranked long comprehensive video, COMPLEMENT = best-ranked clearly
+ * shorter one. Candidates arrive ranked best-first from findCandidates.
+ */
+function fallbackPair(candidates: VideoCandidate[], count: number): VideoCandidate[] {
+  if (count < 2 || candidates.length < 2) return candidates.slice(0, count);
+  const main = candidates.find(isLongVideo) ?? candidates[0];
+  const complement =
+    candidates.find((c) => c !== main && isShortVideo(c) && c.durationSec < main.durationSec) ??
+    candidates.find((c) => c !== main && c.durationSec <= main.durationSec * 0.5);
+  return complement ? [main, complement] : [main];
 }
 
 /**
@@ -62,9 +76,10 @@ export async function generatePath(profile: LearnerProfile): Promise<Path> {
           );
         } catch (err) {
           console.error(`Re-ranking failed for module "${mod.title}", falling back to top-ranked candidates`, err);
-          picks = candidates
-            .slice(0, pickCount)
-            .map((c) => ({ youtubeId: c.youtubeId, whyThisVideo: "" }));
+          picks = fallbackPair(candidates, pickCount).map((c) => ({
+            youtubeId: c.youtubeId,
+            whyThisVideo: "",
+          }));
         }
 
         const byId = new Map(candidates.map((c) => [c.youtubeId, c]));
