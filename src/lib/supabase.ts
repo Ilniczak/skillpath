@@ -9,7 +9,12 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  * null and every account feature hides itself gracefully.
  */
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+// Supabase migrated key naming: older projects expose an "anon" JWT, newer
+// dashboards a "publishable" key (sb_publishable_…). Both are public
+// browser-safe keys and supabase-js accepts either — support both names.
+const anonKey =
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 export const supabase: SupabaseClient | null =
   url && anonKey ? createClient(url, anonKey) : null;
