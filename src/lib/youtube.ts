@@ -99,39 +99,122 @@ export function hardFilter(
   );
 }
 
-const byViews = (a: VideoCandidate, b: VideoCandidate) => b.viewCount - a.viewCount;
-
 /** Absolute credibility floor — never surface videos below this, even as a last resort. */
 const MIN_CREDIBLE_VIEWS = 1000;
 
+/* ------------------------------- scoring ------------------------------- */
+/*
+ * search.list's own ranking mixes relevance signals we can't see, so once we
+ * have full details we re-rank candidates ourselves before capping the list
+ * that gets sent to the (paid, token-limited) AI re-ranker. Sorting by view
+ * count alone previously meant a genuinely relevant video with modest views
+ * could be cut before Claude ever saw it, and foreign-language filler with
+ * a big view count could crowd out better-fitting Polish content.
+ */
+
+const POLISH_STOPWORDS = new Set([
+  "i", "w", "na", "do", "jest", "się", "nie", "to", "dla", "oraz", "żeby",
+  "może", "jak", "co", "po", "od", "za", "już", "tylko", "bardzo", "tego",
+  "tej", "tym", "aby", "przez", "też", "będzie", "czy", "ale", "jego", "są",
+]);
+
+/** Soft 0–1 signal that a title/description is Polish (diacritics or stopword density). */
+function polishness(text: string): number {
+  const lower = text.toLowerCase();
+  if (/[ąćęłńóśźż]/.test(lower)) return 1;
+  const words = lower.match(/\p{L}+/gu) ?? [];
+  if (words.length === 0) return 0;
+  const hits = words.filter((w) => POLISH_STOPWORDS.has(w)).length;
+  return hits / words.length > 0.08 ? 1 : 0;
+}
+
+/** 0–1 relevance: how many significant query terms appear in title (weighted) / description. */
+function relevance(candidate: VideoCandidate, queryTerms: string[]): number {
+  if (queryTerms.length === 0) return 0.5;
+  const title = candidate.title.toLowerCase();
+  const desc = candidate.description.toLowerCase();
+  let hits = 0;
+  for (const term of queryTerms) {
+    if (title.includes(term)) hits += 2;
+    else if (desc.includes(term)) hits += 1;
+  }
+  return Math.min(1, hits / (queryTerms.length * 2));
+}
+
+/** 0–1 duration fit: 1 when close to the module's target length, decays gently past ~2–4x off. */
+function durationFit(durationSec: number, targetMinutes?: number): number {
+  if (!targetMinutes || targetMinutes <= 0) return 0.5;
+  const ratio = Math.max(durationSec / 60, 0.5) / targetMinutes;
+  const logRatio = Math.log2(ratio);
+  return Math.max(0, 1 - Math.abs(logRatio) / 2.5);
+}
+
+/** 0–1 popularity signal, log-scaled against the strongest candidate in this batch. */
+function viewScore(viewCount: number, maxViews: number): number {
+  if (maxViews <= 0) return 0;
+  return Math.log10(viewCount + 1) / Math.log10(maxViews + 1);
+}
+
+function significantTerms(query: string): string[] {
+  return query
+    .toLowerCase()
+    .match(/\p{L}+/gu)
+    ?.filter((w) => w.length > 2) ?? [];
+}
+
+function rankByScore(
+  candidates: VideoCandidate[],
+  query: string,
+  targetDurationMin?: number
+): VideoCandidate[] {
+  const queryTerms = significantTerms(query);
+  const maxViews = Math.max(0, ...candidates.map((c) => c.viewCount));
+  return [...candidates]
+    .map((c) => ({
+      candidate: c,
+      score:
+        relevance(c, queryTerms) * 0.4 +
+        durationFit(c.durationSec, targetDurationMin) * 0.25 +
+        polishness(`${c.title} ${c.description}`) * 0.15 +
+        viewScore(c.viewCount, maxViews) * 0.2,
+    }))
+    .sort((a, b) => b.score - a.score)
+    .map((s) => s.candidate);
+}
+
 /**
  * Full search → details → tiered filter for a single query.
- * Results are always sorted by view count (quality proxy) and capped, so the
- * re-ranker sees the strongest candidates first and never plain junk.
+ * Candidates are scored (relevance + duration fit + soft PL preference +
+ * popularity) rather than sorted by views alone, so the AI re-ranker sees
+ * the best-fitting videos first instead of just the most-viewed ones.
  */
 export async function findCandidates(
   query: string,
-  filters?: FilterOptions
+  filters?: FilterOptions,
+  targetDurationMin?: number
 ): Promise<VideoCandidate[]> {
   const ids = await searchIds(query);
   const details = await videoDetails(ids);
+  const rank = (list: VideoCandidate[]) => rankByScore(list, query, targetDurationMin);
 
   // 1. strict filters (preferred)
-  const strict = hardFilter(details, filters).sort(byViews);
+  const strict = rank(hardFilter(details, filters));
   if (strict.length >= 3) return strict.slice(0, 10);
 
   // 2. relaxed, but still enforcing a real quality floor (drops tiny-view /
   //    off-topic foreign clips that slip past a thin Polish result set)
-  const relaxed = hardFilter(details, {
-    minDurationSec: 120,
-    minViews: 2000,
-    maxAgeYears: (filters?.maxAgeYears ?? 8) + 4,
-  }).sort(byViews);
+  const relaxed = rank(
+    hardFilter(details, {
+      minDurationSec: 120,
+      minViews: 2000,
+      maxAgeYears: (filters?.maxAgeYears ?? 8) + 4,
+    })
+  );
   if (relaxed.length > 0) return relaxed.slice(0, 10);
 
   // 3. last resort: best embeddable videos above the credibility floor
-  return details
-    .filter((c) => c.embeddable && c.viewCount >= MIN_CREDIBLE_VIEWS)
-    .sort(byViews)
-    .slice(0, 10);
+  return rank(details.filter((c) => c.embeddable && c.viewCount >= MIN_CREDIBLE_VIEWS)).slice(
+    0,
+    10
+  );
 }

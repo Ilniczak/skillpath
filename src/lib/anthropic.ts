@@ -8,6 +8,7 @@ import {
   type Curriculum,
   type LearnerProfile,
   type VideoCandidate,
+  type Level,
 } from "./types";
 
 let client: Anthropic | null = null;
@@ -122,10 +123,12 @@ export async function rerankVideos(
   learningGoal: string,
   language: string,
   candidates: VideoCandidate[],
-  count: number
+  count: number,
+  context?: { difficulty?: Level; targetDurationMin?: number }
 ): Promise<{ youtubeId: string; whyThisVideo: string }[]> {
   const system = `Jesteś kuratorem materiałów edukacyjnych. Wybierasz najlepsze filmy YouTube dla konkretnego celu nauki.
-Kryteria: trafność do celu, jakość dydaktyczna, aktualność, popularność (proxy jakości), rozsądna długość.
+Kryteria: trafność do celu, jakość dydaktyczna, aktualność, popularność (proxy jakości).
+Zwróć szczególną uwagę na dopasowanie do poziomu ucznia (nie wybieraj materiału zbyt zaawansowanego dla początkującego ani zbyt podstawowego dla zaawansowanego) oraz na długość filmu względem czasu, jaki uczeń realnie ma na ten moduł — zbyt długi lub zbyt krótki film to gorszy wybór, nawet jeśli jest popularny.
 Wybierz DOKŁADNIE ${count} najlepszych filmów (lub mniej, jeśli lista jest krótsza). Dla każdego napisz jedno zdanie uzasadnienia w języku "${language}" ("dlaczego ten film").
 Używaj wyłącznie youtubeId z listy kandydatów. Zwróć TYLKO JSON.`;
 
@@ -138,13 +141,20 @@ Używaj wyłącznie youtubeId z listy kandydatów. Zwróć TYLKO JSON.`;
     )
     .join("\n");
 
-  const user = `Cel nauki modułu: "${learningGoal}"
+  const targetLine = context?.targetDurationMin
+    ? `\nDocelowy czas na moduł: ok. ${context.targetDurationMin} min.`
+    : "";
+  const difficultyLine = context?.difficulty
+    ? `\nPoziom ucznia dla tego modułu: ${context.difficulty}.`
+    : "";
+
+  const user = `Cel nauki modułu: "${learningGoal}"${difficultyLine}${targetLine}
 
 Kandydaci:
 ${list}
 
 Zwróć JSON: {"picks":[{"youtubeId":"...","whyThisVideo":"..."}]}`;
 
-  const res = await completeJson(system, user, RerankSchema, 1200);
+  const res = await completeJson(system, user, RerankSchema, 1800);
   return res.picks;
 }

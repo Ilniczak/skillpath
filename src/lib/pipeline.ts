@@ -42,16 +42,31 @@ export async function generatePath(profile: LearnerProfile): Promise<Path> {
     curriculum.modules.map(async (mod, index): Promise<Module> => {
       // MVP quota guard: one search query per module
       const query = mod.searchQueries[0];
-      const candidates = await findCandidates(query, filters);
+      const candidates = await findCandidates(query, filters, mod.targetDurationMin);
+      const pickCount = Math.min(2, candidates.length);
 
       let videos: VideoItem[] = [];
-      if (candidates.length > 0) {
-        const picks = await rerankVideos(
-          mod.learningGoal,
-          profile.language,
-          candidates,
-          Math.min(2, candidates.length)
-        );
+      if (pickCount > 0) {
+        // findCandidates already returns candidates ranked best-first, so if
+        // the AI re-rank hiccups (occasionally returns non-JSON prose instead
+        // of the requested object) we still ship the top-scored videos rather
+        // than failing the whole path generation over one module.
+        let picks: { youtubeId: string; whyThisVideo: string }[];
+        try {
+          picks = await rerankVideos(
+            mod.learningGoal,
+            profile.language,
+            candidates,
+            pickCount,
+            { difficulty: mod.difficulty, targetDurationMin: mod.targetDurationMin }
+          );
+        } catch (err) {
+          console.error(`Re-ranking failed for module "${mod.title}", falling back to top-ranked candidates`, err);
+          picks = candidates
+            .slice(0, pickCount)
+            .map((c) => ({ youtubeId: c.youtubeId, whyThisVideo: "" }));
+        }
+
         const byId = new Map(candidates.map((c) => [c.youtubeId, c]));
         videos = picks
           .map((p) => {
@@ -65,7 +80,8 @@ export async function generatePath(profile: LearnerProfile): Promise<Path> {
               viewCount: c.viewCount,
               publishedAt: c.publishedAt,
               thumbnail: c.thumbnail,
-              whyThisVideo: p.whyThisVideo,
+              whyThisVideo:
+                p.whyThisVideo || "Dobrany na podstawie trafności, popularności i dopasowania długości.",
             } satisfies VideoItem;
           })
           .filter((v): v is VideoItem => v !== null);
