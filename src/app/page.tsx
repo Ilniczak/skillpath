@@ -2,10 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight, Check, Play } from "lucide-react";
+import { ArrowRight, Check, Lock, Play } from "lucide-react";
 import { Wordmark } from "@/components/Wordmark";
 import { AuthMenu } from "@/components/AuthMenu";
 import { YouTubeIcon } from "@/components/YouTubeIcon";
+import { useUser } from "@/hooks/useUser";
 import { cn } from "@/lib/utils";
 
 const EXAMPLES = [
@@ -37,7 +38,9 @@ const STEPS = [
 
 export default function Home() {
   const router = useRouter();
+  const { user, authEnabled } = useUser();
   const [skill, setSkill] = useState("");
+  const [needsLogin, setNeedsLogin] = useState(false);
 
   // restore the last attempt so a user bounced back to rephrase can edit it
   useEffect(() => {
@@ -49,6 +52,12 @@ export default function Home() {
     const s = value.trim();
     if (!s) return;
     sessionStorage.setItem("skillpath:skill", s);
+    // building a path requires an account — stop here and ask to log in first,
+    // instead of walking a logged-out visitor through the whole interview
+    if (authEnabled && !user) {
+      setNeedsLogin(true);
+      return;
+    }
     router.push("/interview");
   }
 
@@ -109,7 +118,10 @@ export default function Home() {
                 <input
                   id="skill-input"
                   value={skill}
-                  onChange={(e) => setSkill(e.target.value)}
+                  onChange={(e) => {
+                    setSkill(e.target.value);
+                    if (needsLogin) setNeedsLogin(false);
+                  }}
                   placeholder="np. montaż wideo w DaVinci Resolve"
                   aria-label="Umiejętność, której chcesz się nauczyć"
                   className="w-full bg-transparent text-lg outline-none placeholder:text-muted-foreground/60"
@@ -123,6 +135,29 @@ export default function Home() {
                   <ArrowRight className="size-5" />
                 </button>
               </div>
+
+              {needsLogin && (
+                <div className="mt-5 flex flex-col gap-3 rounded-xl border border-primary/30 bg-accent/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
+                      <Lock className="size-4" />
+                    </span>
+                    <p className="text-sm text-foreground">
+                      Budowanie ścieżki wymaga darmowego konta.{" "}
+                      <span className="text-muted-foreground">
+                        Zaloguj się lub załóż konto, aby kontynuować.
+                      </span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => router.push("/login?next=/interview")}
+                    className="shrink-0 self-start rounded-full bg-foreground px-5 py-2.5 text-sm font-medium text-background transition-colors hover:bg-primary sm:self-auto"
+                  >
+                    Zaloguj się
+                  </button>
+                </div>
+              )}
 
               <div className="mt-5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm">
                 <span className="text-muted-foreground">Wypróbuj:</span>
