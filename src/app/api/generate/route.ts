@@ -5,7 +5,7 @@ import {
   type Interview,
   type LearnerProfile,
 } from "@/lib/types";
-import { generatePath } from "@/lib/pipeline";
+import { generatePath, SparsePathError } from "@/lib/pipeline";
 import { savePath } from "@/lib/store";
 import { cacheGet, cacheSet, hashKey, rateLimit, rateLimitRefund } from "@/lib/cache";
 import { getUserFromRequest, serverAuthEnabled } from "@/lib/authServer";
@@ -19,6 +19,16 @@ export const maxDuration = 60;
 const PATHS_PER_MONTH = Number(process.env.PATHS_PER_MONTH ?? 3);
 /** circuit breaker: total real generations per day across the whole site */
 const GLOBAL_PATHS_PER_DAY = Number(process.env.GLOBAL_PATHS_PER_DAY ?? 200);
+
+/** e-mails exempt from all generation limits (comma-separated, e.g. test accounts) */
+const UNLIMITED_USERS = (process.env.UNLIMITED_USERS ?? "")
+  .split(",")
+  .map((e) => e.trim().toLowerCase())
+  .filter(Boolean);
+
+function isUnlimited(email: string | null): boolean {
+  return email ? UNLIMITED_USERS.includes(email.toLowerCase()) : false;
+}
 
 /** set when YouTube reports quota exhausted; expires at the next quota reset */
 const QUOTA_DEAD_FLAG = "yt:quota-dead";
@@ -83,6 +93,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // allowlisted test accounts skip the monthly (and site-wide) limits entirely
+  if (isUnlimited(user.email)) {
+    return generateAndSave(parsed.data, Number.MAX_SAFE_INTEGER);
+  }
+
   // fixed calendar-month window: key carries the month, TTL only cleans up
   const month = new Date().toISOString().slice(0, 7);
   const userKey = `paths:${user.id}:${month}`;
@@ -132,6 +147,9 @@ async function generateAndSave(
     if (err instanceof YouTubeQuotaError) {
       await cacheSet(QUOTA_DEAD_FLAG, true, secondsUntilQuotaReset());
       return NextResponse.json({ error: QUOTA_DEAD_MSG }, { status: 503 });
+    }
+    if (err instanceof SparsePathError) {
+      return NextResponse.json({ error: err.message }, { status: 422 });
     }
     console.error("generate error", err);
     return NextResponse.json(
