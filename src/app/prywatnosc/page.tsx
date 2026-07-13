@@ -148,7 +148,56 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="6. Pliki cookie i pamięć przeglądarki">
+        <Section title="6. Korzystanie z YouTube API Services">
+          <p>
+            SkillPath korzysta z <strong>YouTube API Services</strong> do wyszukiwania
+            filmów, pobierania ich publicznych metadanych oraz odtwarzania ich przez
+            osadzony odtwarzacz.
+          </p>
+          <ul>
+            <li>
+              Korzystając ze SkillPath, akceptujesz{" "}
+              <a
+                href="https://www.youtube.com/t/terms"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary underline underline-offset-4"
+              >
+                Warunki korzystania z usługi YouTube
+              </a>
+              .
+            </li>
+            <li>
+              Zachęcamy do zapoznania się z{" "}
+              <a
+                href="https://policies.google.com/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary underline underline-offset-4"
+              >
+                Polityką prywatności Google
+              </a>
+              , która opisuje, jak Google przetwarza dane.
+            </li>
+            <li>
+              Za pośrednictwem YouTube API Services pobieramy wyłącznie publiczne metadane
+              filmów (tytuł, kanał, długość, liczba wyświetleń, data publikacji, miniatura)
+              na podstawie zapytań utworzonych z Twojego profilu nauki. Nie uzyskujemy
+              dostępu do Twojego konta Google ani konta YouTube.
+            </li>
+            <li>
+              Pobrane metadane przechowujemy w pamięci podręcznej nie dłużej niż 7 dni,
+              po czym są automatycznie odświeżane lub usuwane. Nie budujemy trwałego profilu
+              na podstawie danych z YouTube.
+            </li>
+            <li>
+              Filmy odtwarzane są przez oficjalny osadzony odtwarzacz YouTube w trybie
+              prywatności (youtube-nocookie.com).
+            </li>
+          </ul>
+        </Section>
+
+        <Section title="7. Pliki cookie i pamięć przeglądarki">
           <p>
             SkillPath <strong>nie korzysta z narzędzi analitycznych ani śledzących</strong>{" "}
             i nie ustawia własnych plików cookie w celach marketingowych. Używamy wyłącznie:
@@ -167,7 +216,7 @@ export default function PrivacyPage() {
           </ul>
         </Section>
 
-        <Section title="7. Okres przechowywania danych">
+        <Section title="8. Okres przechowywania danych">
           <ul>
             <li>Dane konta i zapisane kursy — do czasu usunięcia konta lub kursu przez Ciebie.</li>
             <li>Ścieżki użytkowników niezalogowanych — do 90 dni.</li>
@@ -176,7 +225,7 @@ export default function PrivacyPage() {
           </ul>
         </Section>
 
-        <Section title="8. Twoje prawa">
+        <Section title="9. Twoje prawa">
           <p>Zgodnie z RODO masz prawo do:</p>
           <ul>
             <li>dostępu do swoich danych i uzyskania ich kopii,</li>
@@ -198,14 +247,14 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="9. Dane dzieci">
+        <Section title="10. Dane dzieci">
           <p>
             SkillPath nie jest kierowany do dzieci poniżej 16. roku życia i nie zbieramy
             świadomie ich danych.
           </p>
         </Section>
 
-        <Section title="10. Zmiany polityki">
+        <Section title="11. Zmiany polityki">
           <p>
             Możemy aktualizować tę politykę. Istotne zmiany zasygnalizujemy w aplikacji,
             a datę ostatniej aktualizacji znajdziesz na górze tego dokumentu.
@@ -216,9 +265,14 @@ export default function PrivacyPage() {
       <footer className="border-t border-border/70">
         <div className="mx-auto flex max-w-3xl flex-col gap-3 px-6 py-10 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <Wordmark href={null} className="text-foreground" />
-          <Link href="/" className="transition-colors hover:text-foreground">
-            ← Wróć do SkillPath
-          </Link>
+          <span className="flex gap-4">
+            <Link href="/regulamin" className="transition-colors hover:text-foreground">
+              Regulamin
+            </Link>
+            <Link href="/" className="transition-colors hover:text-foreground">
+              ← Wróć do SkillPath
+            </Link>
+          </span>
         </div>
       </footer>
     </main>

@@ -206,9 +206,14 @@ export default function Home() {
             <p className="max-w-md">
               Zbudowane na oficjalnym YouTube IFrame Player. Filmy należą do ich twórców.
             </p>
-            <a href="/prywatnosc" className="underline-offset-4 transition-colors hover:text-foreground hover:underline">
-              Polityka prywatności
-            </a>
+            <span className="flex gap-4">
+              <a href="/prywatnosc" className="underline-offset-4 transition-colors hover:text-foreground hover:underline">
+                Polityka prywatności
+              </a>
+              <a href="/regulamin" className="underline-offset-4 transition-colors hover:text-foreground hover:underline">
+                Regulamin
+              </a>
+            </span>
           </div>
         </div>
       </footer>
