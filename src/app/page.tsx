@@ -202,9 +202,14 @@ export default function Home() {
       <footer className="border-t border-border/70">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-6 py-10 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <Wordmark href={null} className="text-foreground" />
-          <p className="max-w-md sm:text-right">
-            Zbudowane na oficjalnym YouTube IFrame Player. Filmy należą do ich twórców.
-          </p>
+          <div className="flex flex-col gap-1 sm:items-end sm:text-right">
+            <p className="max-w-md">
+              Zbudowane na oficjalnym YouTube IFrame Player. Filmy należą do ich twórców.
+            </p>
+            <a href="/prywatnosc" className="underline-offset-4 transition-colors hover:text-foreground hover:underline">
+              Polityka prywatności
+            </a>
+          </div>
         </div>
       </footer>
     </main>
