@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Loader2, LogIn, SkipForward } from "lucide-react";
+import { ArrowLeft, ArrowRight, HelpCircle, Loader2, LogIn, ShieldAlert, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Wordmark } from "@/components/Wordmark";
@@ -25,11 +25,20 @@ function buildProfile(
     hoursPerWeek: 5,
     language: "pl",
     preferences: [],
+    responses: [],
   };
 
   for (const q of questions) {
-    const answer = answers[q.id];
+    const answer = answers[q.id]?.trim();
+    // unanswered / individually skipped questions are simply left out
     if (!answer) continue;
+
+    // keep the verbatim Q&A so the curriculum + re-ranker interpret it in context
+    profile.responses.push({
+      question: q.text.slice(0, 300),
+      answer: answer.slice(0, 500),
+    });
+
     if (q.maps === "level") {
       const idx = q.options.indexOf(answer);
       profile.level = (LEVELS[Math.min(Math.max(idx, 0), 2)] ?? "beginner") as Level;
@@ -40,7 +49,8 @@ function buildProfile(
       const n = m ? parseInt(m[0], 10) : NaN;
       profile.hoursPerWeek = Number.isFinite(n) && n > 0 ? Math.min(n, 80) : 5;
     } else if (q.maps === "preferences") {
-      profile.preferences = [answer];
+      // several questions can map to preferences — accumulate, don't overwrite
+      profile.preferences.push(answer);
     }
   }
   return profile;
@@ -54,6 +64,7 @@ export default function InterviewPage() {
   const [answers, setAnswers] = useState<Answers>({});
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [reject, setReject] = useState<{ blocked: boolean; message: string } | null>(null);
   const [generating, setGenerating] = useState(false);
   const [mock, setMock] = useState(false);
 
@@ -71,10 +82,19 @@ export default function InterviewPage() {
       body: JSON.stringify({ skill: s, language: "pl" }),
     })
       .then(async (r) => {
-        if (!r.ok) throw new Error((await r.json()).error ?? "Błąd");
-        return r.json();
+        const data = await r.json();
+        // 422 = harmful topic (blocked) or not a sensible topic (unclear)
+        if (r.status === 422 && (data.blocked || data.unclear)) {
+          return { reject: { blocked: Boolean(data.blocked), message: data.error as string } };
+        }
+        if (!r.ok) throw new Error(data.error ?? "Błąd");
+        return data;
       })
       .then((data) => {
+        if (data.reject) {
+          setReject(data.reject);
+          return;
+        }
         setQuestions(data.questions);
         setMock(Boolean(data.mock));
       })
@@ -132,6 +152,7 @@ export default function InterviewPage() {
       hoursPerWeek: 5,
       language: "pl",
       preferences: [],
+      responses: [],
     });
   }
 
@@ -139,6 +160,26 @@ export default function InterviewPage() {
     if (!current) return;
     setAnswers((a) => ({ ...a, [current.id]: value }));
     if (!isLast) setStep((s) => s + 1);
+  }
+
+  // skip just this one question: drop any partial answer, then advance (or finish)
+  function skipQuestion() {
+    if (!current) return;
+    setAnswers((a) => {
+      const next = { ...a };
+      delete next[current.id];
+      return next;
+    });
+    if (isLast) finishFrom(current.id);
+    else setStep((s) => s + 1);
+  }
+
+  // finish while making sure the just-skipped question is excluded from answers
+  function finishFrom(skipId: string) {
+    if (!questions) return;
+    const cleaned = { ...answers };
+    delete cleaned[skipId];
+    generate(buildProfile(skill, questions, cleaned));
   }
 
   /* ------------------------------- render ------------------------------- */
@@ -157,7 +198,30 @@ export default function InterviewPage() {
         </div>
       )}
 
-      {!questions && !error && (
+      {reject && (
+        <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
+          {reject.blocked ? (
+            <div className="grid size-14 place-items-center rounded-full bg-destructive/10 text-destructive">
+              <ShieldAlert className="size-7" />
+            </div>
+          ) : (
+            <div className="grid size-14 place-items-center rounded-full bg-secondary text-muted-foreground">
+              <HelpCircle className="size-7" />
+            </div>
+          )}
+          <div>
+            <h2 className="text-2xl font-semibold tracking-tight">
+              {reject.blocked ? "Nie mogę pomóc z tym tematem" : "Nie rozumiem tego zapytania"}
+            </h2>
+            <p className="mx-auto mt-3 max-w-md text-muted-foreground">{reject.message}</p>
+          </div>
+          <Button onClick={() => router.push("/")}>
+            <ArrowLeft /> {reject.blocked ? "Wróć" : "Spróbuj sformułować inaczej"}
+          </Button>
+        </div>
+      )}
+
+      {!questions && !error && !reject && (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-muted-foreground">
           <Loader2 className="size-6 animate-spin" />
           Przygotowuję pytania…
@@ -179,6 +243,9 @@ export default function InterviewPage() {
           </div>
           <p className="mb-1 text-sm text-muted-foreground">
             Nauka: <span className="font-medium text-foreground">{skill}</span>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Każde pytanie możesz pominąć — im więcej odpowiesz, tym lepiej dobierzemy kurs.
           </p>
           {needsLogin && (
             <p className="text-xs text-muted-foreground">
@@ -219,6 +286,14 @@ export default function InterviewPage() {
                 />
               </div>
             )}
+
+            <button
+              type="button"
+              onClick={skipQuestion}
+              className="mt-5 self-start text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+            >
+              Pomiń to pytanie
+            </button>
           </div>
 
           <div className="flex items-center justify-between gap-3 pt-4">

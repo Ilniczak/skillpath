@@ -7,6 +7,14 @@ import { z } from "zod";
 export const LEVELS = ["beginner", "intermediate", "advanced"] as const;
 export type Level = (typeof LEVELS)[number];
 
+/** one answered interview question, kept verbatim so the curriculum and
+ *  re-ranker can interpret answers in the context of what was asked */
+export const InterviewResponseSchema = z.object({
+  question: z.string().max(300),
+  answer: z.string().max(500),
+});
+export type InterviewResponse = z.infer<typeof InterviewResponseSchema>;
+
 export const LearnerProfileSchema = z.object({
   skill: z.string().min(1).max(120),
   level: z.enum(LEVELS),
@@ -14,6 +22,8 @@ export const LearnerProfileSchema = z.object({
   hoursPerWeek: z.number().int().min(1).max(80).default(5),
   language: z.string().min(2).max(10).default("pl"),
   preferences: z.array(z.string()).default([]),
+  /** full transcript of answered questions (skipped ones are omitted) */
+  responses: z.array(InterviewResponseSchema).default([]),
 });
 export type LearnerProfile = z.infer<typeof LearnerProfileSchema>;
 
@@ -31,8 +41,18 @@ export const InterviewQuestionSchema = z.object({
 });
 export type InterviewQuestion = z.infer<typeof InterviewQuestionSchema>;
 
+/** cache-key version for interview verdicts — bump to invalidate all cached
+ *  interviews when validation/prompt logic changes (e.g. a new safety gate) */
+export const INTERVIEW_LOGIC_VERSION = "v2-safety";
+
 export const InterviewSchema = z.object({
-  questions: z.array(InterviewQuestionSchema).min(1).max(6),
+  /** true when the input isn't a sensible, learnable topic (gibberish etc.) */
+  unclear: z.boolean().default(false),
+  /** true when the topic is harmful / illegal / dangerous and must be refused */
+  blocked: z.boolean().default(false),
+  /** rephrase prompt (unclear) or polite refusal (blocked) shown to the user */
+  message: z.string().default(""),
+  questions: z.array(InterviewQuestionSchema).max(8).default([]),
 });
 export type Interview = z.infer<typeof InterviewSchema>;
 

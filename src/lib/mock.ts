@@ -8,6 +8,9 @@ import type { Interview, LearnerProfile, Module, VideoItem } from "./types";
 
 export function mockInterview(skill: string): Interview {
   return {
+    unclear: false,
+    blocked: false,
+    message: "",
     questions: [
       {
         id: "level",
@@ -24,8 +27,15 @@ export function mockInterview(skill: string): Interview {
         maps: "hoursPerWeek",
       },
       {
+        id: "context",
+        text: "W jakim kontekście chcesz to wykorzystać?",
+        type: "single_select",
+        options: ["Hobby", "Praca", "Własny projekt", "Studia / szkoła"],
+        maps: "preferences",
+      },
+      {
         id: "goal",
-        text: "Co chcesz osiągnąć? (opcjonalnie)",
+        text: `Co konkretnie chcesz osiągnąć w temacie „${skill}”? Opisz własnymi słowami.`,
         type: "text",
         options: [],
         maps: "goal",
@@ -88,4 +98,5 @@ export const MOCK_PROFILE_DEFAULT: Omit<LearnerProfile, "skill"> = {
   hoursPerWeek: 5,
   language: "pl",
   preferences: [],
+  responses: [],
 };

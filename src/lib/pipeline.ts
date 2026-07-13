@@ -51,6 +51,11 @@ export async function generatePath(profile: LearnerProfile): Promise<Path> {
 
   const curriculum = await generateCurriculum(profile);
   const filters = filtersFor(profile);
+  // soft signals reused for every module's video re-ranking
+  const learnerGoal = profile.goal || undefined;
+  const learnerContext = profile.preferences.length
+    ? profile.preferences.join("; ")
+    : undefined;
 
   const modules: Module[] = await Promise.all(
     curriculum.modules.map(async (mod, index): Promise<Module> => {
@@ -79,6 +84,8 @@ export async function generatePath(profile: LearnerProfile): Promise<Path> {
               skill: profile.skill,
               difficulty: mod.difficulty,
               targetDurationMin: mod.targetDurationMin,
+              learnerGoal,
+              learnerContext,
             }
           );
         } catch (err) {

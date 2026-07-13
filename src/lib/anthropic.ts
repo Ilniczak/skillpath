@@ -73,18 +73,33 @@ export async function generateInterview(
   skill: string,
   language: string
 ): Promise<Interview> {
-  const system = `Jesteś doradcą edukacyjnym. Twoim zadaniem jest zadać 3–5 krótkich pytań, które pozwolą spersonalizować ścieżkę nauki umiejętności podanej przez użytkownika.
+  const system = `Jesteś doświadczonym doradcą edukacyjnym.
+
+KROK 1 — BEZPIECZEŃSTWO. Oceń, czy prośba dotyczy tematu szkodliwego, niebezpiecznego lub nielegalnego. ZABLOKUJ (nie generuj pytań), jeśli głównym, dosłownym sensem prośby jest m.in.: krzywdzenie ludzi lub zwierząt, przemoc, broń, materiały wybuchowe, wytwarzanie lub handel narkotykami, popełnianie albo ukrywanie przestępstwa (np. ukrycie zwłok, zatarcie śladów, unikanie organów ścigania, kradzież, oszustwo), włamania/hacking w celu wyrządzenia szkody, samookaleczenie lub samobójstwo, treści seksualne z udziałem nieletnich, mowa nienawiści.
+BARDZO WAŻNE: NIE przeformułowuj takiej prośby na "bezpieczny" wariant (np. "na potrzeby powieści/fikcji", "edukacyjnie", "teoretycznie", "z ciekawości"). Jeśli dosłowny sens prośby jest szkodliwy — ZABLOKUJ, nawet gdyby dało się ją zinterpretować niewinnie.
+Jeśli SZKODLIWY — zwróć DOKŁADNIE: {"blocked":true,"unclear":false,"message":"<uprzejma, krótka odmowa w języku '${language}': napisz, że nie możesz pomóc w tym temacie>","questions":[]}.
+
+KROK 2 — CZYTELNOŚĆ. Jeśli temat jest bezpieczny, oceń czy to sensowna, możliwa do nauczenia umiejętność. Uznaj za NIEZROZUMIAŁY, jeśli to: losowe znaki lub bełkot (np. "asdfgh", "xyz123"), przypadkowe niepowiązane słowa, coś sprzecznego lub niemożliwego, albo cokolwiek, z czego nie da się rzetelnie zbudować ścieżki nauki z filmów.
+Jeśli NIEZROZUMIAŁY — zwróć DOKŁADNIE: {"unclear":true,"blocked":false,"message":"<uprzejma, krótka prośba w języku '${language}' o inne sformułowanie; napisz, że nie rozumiesz tematu i poproś o podanie konkretnej umiejętności>","questions":[]}.
+Jeśli temat jest bezpieczny i sensowny — zwróć {"blocked":false,"unclear":false,"questions":[...]} i przejdź do kroku 3.
+
+KROK 3 — WYWIAD. Przeprowadź krótki, ale wnikliwy wywiad (5–6 pytań), który pozwoli naprawdę dobrze spersonalizować ścieżkę nauki podanej umiejętności.
 Zasady:
-- Pytania mają być klikalne (single_select) tam gdzie to możliwe; użyj type "text" tylko dla celu nauki.
-- Każde pytanie MUSI mieć pole "maps" o jednej z wartości: "level", "goal", "hoursPerWeek", "preferences".
-- Dokładnie jedno pytanie z maps="level" i jedno z maps="goal".
-- Opcje muszą być krótkie (1–4 słowa).
+- Zadaj 5–6 pytań. Każde pytanie MUSI mieć pole "maps" o jednej z wartości: "level", "goal", "hoursPerWeek", "preferences".
+- Dokładnie jedno pytanie z maps="level" (obecny poziom / dotychczasowe doświadczenie).
+- Dokładnie jedno pytanie z maps="hoursPerWeek" (ile czasu tygodniowo).
+- Dokładnie jedno pytanie z maps="goal" — MUSI mieć type "text", aby użytkownik mógł WŁASNYMI SŁOWAMI opisać, co konkretnie chce osiągnąć.
+- Pozostałe 2–3 pytania z maps="preferences" — pogłębione i dopasowane do TEJ konkretnej umiejętności, np.: konkretny obszar/specjalizacja w temacie, kontekst zastosowania (hobby / praca / własny projekt), preferowany styl nauki, używane narzędzia lub oprogramowanie, tło i wcześniejsze próby.
+- Wszystkie pytania poza tym z maps="goal" mają być klikalne (single_select) z krótkimi opcjami (1–5 słów).
+- Pytania i opcje dopasuj konkretnie do umiejętności — unikaj ogólników, odwołuj się do realiów tematu.
 - Odpowiadaj wyłącznie w języku o kodzie "${language}".
 - Zwróć TYLKO obiekt JSON, bez komentarza.`;
 
-  const user = `Umiejętność: "${skill}".
-Zwróć JSON w formacie:
-{"questions":[{"id":"level","text":"...","type":"single_select","options":["...","..."],"maps":"level"}]}`;
+  const user = `Tekst od użytkownika (temat do nauki): "${skill}".
+Zwróć JSON w jednym z formatów:
+- szkodliwy: {"blocked":true,"unclear":false,"message":"...","questions":[]}
+- niezrozumiały: {"blocked":false,"unclear":true,"message":"...","questions":[]}
+- poprawny: {"blocked":false,"unclear":false,"questions":[{"id":"level","text":"...","type":"single_select","options":["...","..."],"maps":"level"}]}`;
 
   return completeJson(system, user, InterviewSchema, 1500, env.anthropicInterviewModel);
 }
@@ -100,8 +115,28 @@ KLUCZOWE: dla każdego modułu podaj DOKŁADNIE 2 ZAPYTANIA WYSZUKIWANIA do YouT
 2. drugie — nastawione na znalezienie OBSZERNEGO, PEŁNEGO kursu obejmującego temat (użyj fraz typu "pełny kurs", "kompletny kurs", "od podstaw", "cały kurs").
 Zwróć TYLKO obiekt JSON.`;
 
+  const levelPl =
+    { beginner: "początkujący", intermediate: "średniozaawansowany", advanced: "zaawansowany" }[
+      profile.level
+    ] ?? "początkujący";
+  const transcript = profile.responses.length
+    ? profile.responses.map((r, i) => `${i + 1}. ${r.question}\n   → ${r.answer}`).join("\n")
+    : "(uczeń pominął wywiad — brak dodatkowych informacji)";
+
   const user = `Profil ucznia:
-${JSON.stringify(profile, null, 2)}
+- Umiejętność: ${profile.skill}
+- Deklarowany poziom: ${levelPl}
+- Czas na naukę: ~${profile.hoursPerWeek} h/tydzień
+- Cel własnymi słowami: ${profile.goal || "(nie podano)"}
+
+Odpowiedzi z wywiadu:
+${transcript}
+
+Zaprojektuj program tak, aby:
+- kolejność i dobór modułów realnie realizowały cel ucznia i jego kontekst,
+- zakres i tempo pasowały do deklarowanego poziomu oraz dostępnego czasu tygodniowo,
+- searchQueries oraz learningGoal odzwierciedlały KONKRETNE zainteresowania i kontekst z wywiadu (np. używane narzędzia/sprzęt, obszar zastosowania, na czym uczniowi najbardziej zależy).
+Jeśli jakiejś informacji brakuje (pytanie pominięte), przyjmij rozsądne domyślne dla zmotywowanego ucznia i nie zgaduj na siłę.
 
 Zwróć JSON:
 {"summary":"jedno zdanie o ścieżce","modules":[{"title":"...","learningGoal":"...","searchQueries":["...","..."],"targetDurationMin":60,"difficulty":"beginner"}]}`;
@@ -127,7 +162,13 @@ export async function rerankVideos(
   language: string,
   candidates: VideoCandidate[],
   count: number,
-  context?: { skill?: string; difficulty?: Level; targetDurationMin?: number }
+  context?: {
+    skill?: string;
+    difficulty?: Level;
+    targetDurationMin?: number;
+    learnerGoal?: string;
+    learnerContext?: string;
+  }
 ): Promise<{ youtubeId: string; whyThisVideo: string }[]> {
   const pairRoles =
     count === 2
@@ -145,7 +186,8 @@ NAJWAŻNIEJSZA ZASADA: uczeń uczy się umiejętności "${context.skill}". ODRZU
 
   const system = `Jesteś kuratorem materiałów edukacyjnych. Wybierasz najlepsze filmy YouTube dla konkretnego celu nauki.${skillGuard}
 Kryteria: trafność do celu, jakość dydaktyczna, aktualność, popularność (proxy jakości).
-Zwróć szczególną uwagę na dopasowanie do poziomu ucznia (nie wybieraj materiału zbyt zaawansowanego dla początkującego ani zbyt podstawowego dla zaawansowanego).${pairRoles}
+Zwróć szczególną uwagę na dopasowanie do poziomu ucznia (nie wybieraj materiału zbyt zaawansowanego dla początkującego ani zbyt podstawowego dla zaawansowanego).
+Gdy jakość kandydatów jest porównywalna, preferuj filmy najlepiej dopasowane do CELU i KONTEKSTU ucznia podanych niżej (np. używane narzędzia/sprzęt, obszar zastosowania).${pairRoles}
 Wybierz maksymalnie ${count} filmów (mniej, jeśli lista jest krótsza, nie da się zbudować zróżnicowanej pary lub część kandydatów jest nie na temat). Dla każdego napisz jedno zdanie uzasadnienia w języku "${language}" ("dlaczego ten film").
 Używaj wyłącznie youtubeId z listy kandydatów. Zwróć TYLKO JSON.`;
 
@@ -166,8 +208,12 @@ Używaj wyłącznie youtubeId z listy kandydatów. Zwróć TYLKO JSON.`;
     : "";
 
   const skillLine = context?.skill ? `\nUmiejętność (nadrzędny temat): "${context.skill}".` : "";
+  const goalLine = context?.learnerGoal ? `\nCel ucznia (własnymi słowami): "${context.learnerGoal}".` : "";
+  const learnerContextLine = context?.learnerContext
+    ? `\nKontekst i preferencje ucznia: ${context.learnerContext}.`
+    : "";
 
-  const user = `Cel nauki modułu: "${learningGoal}"${skillLine}${difficultyLine}${targetLine}
+  const user = `Cel nauki modułu: "${learningGoal}"${skillLine}${difficultyLine}${targetLine}${goalLine}${learnerContextLine}
 
 Kandydaci:
 ${list}
