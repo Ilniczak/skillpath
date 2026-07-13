@@ -109,10 +109,17 @@ Zwróć JSON w jednym z formatów:
 export async function generateCurriculum(
   profile: LearnerProfile
 ): Promise<Curriculum> {
+  const lang = profile.language;
+  const needsEnFallback = lang !== "en";
+  const enFallbackRule = needsEnFallback
+    ? `\nDodatkowo dla każdego modułu podaj "searchQueriesEn" — 2 ODPOWIEDNIKI powyższych zapytań PO ANGIELSKU (zapasowe, gdy w języku "${lang}" brakuje materiałów). Angielski ma znacznie więcej treści, więc dobierz naturalne angielskie frazy wyszukiwania.`
+    : `\nPole "searchQueriesEn" zostaw jako pustą listę [].`;
+
   const system = `Jesteś projektantem programów nauczania. Na podstawie profilu ucznia zaprojektuj curriculum z 4–8 modułów w logicznej kolejności (od podstaw do zaawansowanych zagadnień, dopasowane do poziomu).
-KLUCZOWE: dla każdego modułu podaj DOKŁADNIE 2 ZAPYTANIA WYSZUKIWANIA do YouTube (searchQueries) — NIE podawaj linków ani nazw konkretnych filmów. Zapytania po języku profilu, takie jakie realnie wpisałby uczeń:
+Wszystkie teksty (summary, title, learningGoal) napisz w języku o kodzie "${lang}".
+KLUCZOWE: dla każdego modułu podaj DOKŁADNIE 2 ZAPYTANIA WYSZUKIWANIA do YouTube (searchQueries) — NIE podawaj linków ani nazw konkretnych filmów. Zapytania w języku "${lang}", takie jakie realnie wpisałby uczeń:
 1. pierwsze — konkretne zapytanie o temat tego modułu,
-2. drugie — nastawione na znalezienie OBSZERNEGO, PEŁNEGO kursu obejmującego temat (użyj fraz typu "pełny kurs", "kompletny kurs", "od podstaw", "cały kurs").
+2. drugie — nastawione na znalezienie OBSZERNEGO, PEŁNEGO kursu obejmującego temat (użyj fraz typu "pełny kurs", "kompletny kurs", "od podstaw" lub ich odpowiedników w języku "${lang}").${enFallbackRule}
 Zwróć TYLKO obiekt JSON.`;
 
   const levelPl =
@@ -139,7 +146,7 @@ Zaprojektuj program tak, aby:
 Jeśli jakiejś informacji brakuje (pytanie pominięte), przyjmij rozsądne domyślne dla zmotywowanego ucznia i nie zgaduj na siłę.
 
 Zwróć JSON:
-{"summary":"jedno zdanie o ścieżce","modules":[{"title":"...","learningGoal":"...","searchQueries":["...","..."],"targetDurationMin":60,"difficulty":"beginner"}]}`;
+{"summary":"jedno zdanie o ścieżce","modules":[{"title":"...","learningGoal":"...","searchQueries":["...","..."],"searchQueriesEn":${needsEnFallback ? '["...","..."]' : "[]"},"targetDurationMin":60,"difficulty":"beginner"}]}`;
 
   return completeJson(system, user, CurriculumSchema, 2500);
 }
@@ -147,14 +154,14 @@ Zwróć JSON:
 /* --------------------------------- re-ranking ------------------------------- */
 
 const RerankSchema = z.object({
-  picks: z
-    .array(
-      z.object({
-        youtubeId: z.string(),
-        whyThisVideo: z.string(),
-      })
-    )
-    .min(1),
+  // may be empty: when no candidate is on-topic, returning nothing beats
+  // shipping an off-topic "least bad" video
+  picks: z.array(
+    z.object({
+      youtubeId: z.string(),
+      whyThisVideo: z.string(),
+    })
+  ),
 });
 
 export async function rerankVideos(
@@ -189,6 +196,7 @@ Kryteria: trafność do celu, jakość dydaktyczna, aktualność, popularność 
 Zwróć szczególną uwagę na dopasowanie do poziomu ucznia (nie wybieraj materiału zbyt zaawansowanego dla początkującego ani zbyt podstawowego dla zaawansowanego).
 Gdy jakość kandydatów jest porównywalna, preferuj filmy najlepiej dopasowane do CELU i KONTEKSTU ucznia podanych niżej (np. używane narzędzia/sprzęt, obszar zastosowania).${pairRoles}
 Wybierz maksymalnie ${count} filmów (mniej, jeśli lista jest krótsza, nie da się zbudować zróżnicowanej pary lub część kandydatów jest nie na temat). Dla każdego napisz jedno zdanie uzasadnienia w języku "${language}" ("dlaczego ten film").
+KLUCZOWE: jeśli ŻADEN kandydat nie dotyczy naprawdę tematu (temat niszowy, kandydaci o innej grze/dziedzinie/języku), zwróć PUSTĄ listę: {"picks":[]}. Pusty moduł jest lepszy niż film nie na temat — NIGDY nie wybieraj "najmniej złego" filmu na siłę.
 Używaj wyłącznie youtubeId z listy kandydatów. Zwróć TYLKO JSON.`;
 
   const list = candidates

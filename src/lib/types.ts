@@ -64,6 +64,9 @@ export const CurriculumModuleSchema = z.object({
   title: z.string(),
   learningGoal: z.string(),
   searchQueries: z.array(z.string()).min(1).max(3),
+  /** English fallback queries, used when the profile language is not English
+   *  and the primary (localized) search finds no on-topic material */
+  searchQueriesEn: z.array(z.string()).max(3).default([]),
   targetDurationMin: z.number().int().min(5).max(600).default(60),
   difficulty: z.enum(LEVELS).default("beginner"),
 });

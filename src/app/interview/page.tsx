@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, HelpCircle, Loader2, LogIn, ShieldAlert, SkipForward } from "lucide-react";
+import { ArrowLeft, ArrowRight, HelpCircle, Loader2, LogIn, SearchX, ShieldAlert, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Wordmark } from "@/components/Wordmark";
@@ -16,14 +16,15 @@ type Answers = Record<string, string>;
 function buildProfile(
   skill: string,
   questions: InterviewQuestion[],
-  answers: Answers
+  answers: Answers,
+  language: string
 ): LearnerProfile {
   const profile: LearnerProfile = {
     skill,
     level: "beginner",
     goal: "",
     hoursPerWeek: 5,
-    language: "pl",
+    language,
     preferences: [],
     responses: [],
   };
@@ -60,15 +61,19 @@ export default function InterviewPage() {
   const router = useRouter();
   const { user, authEnabled } = useUser();
   const [skill, setSkill] = useState("");
+  const [language, setLanguage] = useState<"pl" | "en" | null>(null);
   const [questions, setQuestions] = useState<InterviewQuestion[] | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [reject, setReject] = useState<{ blocked: boolean; message: string } | null>(null);
+  const [reject, setReject] = useState<{
+    kind: "unclear" | "blocked" | "sparse";
+    message: string;
+  } | null>(null);
   const [generating, setGenerating] = useState(false);
   const [mock, setMock] = useState(false);
 
-  // load skill + fetch interview
+  // load the skill; bounce home if there isn't one
   useEffect(() => {
     const s = sessionStorage.getItem("skillpath:skill");
     if (!s) {
@@ -76,16 +81,26 @@ export default function InterviewPage() {
       return;
     }
     setSkill(s);
+  }, [router]);
+
+  // once a learning language is chosen, generate the interview in that language
+  useEffect(() => {
+    if (!skill || !language) return;
     fetch("/api/interview", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ skill: s, language: "pl" }),
+      body: JSON.stringify({ skill, language }),
     })
       .then(async (r) => {
         const data = await r.json();
         // 422 = harmful topic (blocked) or not a sensible topic (unclear)
         if (r.status === 422 && (data.blocked || data.unclear)) {
-          return { reject: { blocked: Boolean(data.blocked), message: data.error as string } };
+          return {
+            reject: {
+              kind: data.blocked ? "blocked" : "unclear",
+              message: data.error as string,
+            },
+          };
         }
         if (!r.ok) throw new Error(data.error ?? "Błąd");
         return data;
@@ -99,7 +114,7 @@ export default function InterviewPage() {
         setMock(Boolean(data.mock));
       })
       .catch((e) => setError(String(e.message ?? e)));
-  }, [router]);
+  }, [skill, language]);
 
   const current = questions?.[step];
   const isLast = questions ? step === questions.length - 1 : false;
@@ -131,6 +146,12 @@ export default function InterviewPage() {
         router.push("/login?next=/interview");
         return;
       }
+      // 422 = topic too niche to gather enough on-topic material
+      if (r.status === 422) {
+        setReject({ kind: "sparse", message: data.error ?? "Za mało materiałów dla tego tematu." });
+        setGenerating(false);
+        return;
+      }
       if (!r.ok) throw new Error(data.error ?? "Błąd generowania");
       router.push(`/path/${data.id}`);
     } catch (e) {
@@ -141,7 +162,7 @@ export default function InterviewPage() {
 
   function finish() {
     if (!questions) return;
-    generate(buildProfile(skill, questions, answers));
+    generate(buildProfile(skill, questions, answers, language ?? "pl"));
   }
 
   function skipInterview() {
@@ -150,7 +171,7 @@ export default function InterviewPage() {
       level: "beginner",
       goal: "",
       hoursPerWeek: 5,
-      language: "pl",
+      language: language ?? "pl",
       preferences: [],
       responses: [],
     });
@@ -179,7 +200,7 @@ export default function InterviewPage() {
     if (!questions) return;
     const cleaned = { ...answers };
     delete cleaned[skipId];
-    generate(buildProfile(skill, questions, cleaned));
+    generate(buildProfile(skill, questions, cleaned, language ?? "pl"));
   }
 
   /* ------------------------------- render ------------------------------- */
@@ -200,28 +221,78 @@ export default function InterviewPage() {
 
       {reject && (
         <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
-          {reject.blocked ? (
-            <div className="grid size-14 place-items-center rounded-full bg-destructive/10 text-destructive">
+          <div
+            className={cn(
+              "grid size-14 place-items-center rounded-full",
+              reject.kind === "blocked"
+                ? "bg-destructive/10 text-destructive"
+                : "bg-secondary text-muted-foreground"
+            )}
+          >
+            {reject.kind === "blocked" ? (
               <ShieldAlert className="size-7" />
-            </div>
-          ) : (
-            <div className="grid size-14 place-items-center rounded-full bg-secondary text-muted-foreground">
+            ) : reject.kind === "sparse" ? (
+              <SearchX className="size-7" />
+            ) : (
               <HelpCircle className="size-7" />
-            </div>
-          )}
+            )}
+          </div>
           <div>
             <h2 className="text-2xl font-semibold tracking-tight">
-              {reject.blocked ? "Nie mogę pomóc z tym tematem" : "Nie rozumiem tego zapytania"}
+              {reject.kind === "blocked"
+                ? "Nie mogę pomóc z tym tematem"
+                : reject.kind === "sparse"
+                  ? "Za mało materiałów dla tego tematu"
+                  : "Nie rozumiem tego zapytania"}
             </h2>
             <p className="mx-auto mt-3 max-w-md text-muted-foreground">{reject.message}</p>
           </div>
           <Button onClick={() => router.push("/")}>
-            <ArrowLeft /> {reject.blocked ? "Wróć" : "Spróbuj sformułować inaczej"}
+            <ArrowLeft />{" "}
+            {reject.kind === "blocked"
+              ? "Wróć"
+              : reject.kind === "sparse"
+                ? "Spróbuj inny temat"
+                : "Spróbuj sformułować inaczej"}
           </Button>
         </div>
       )}
 
-      {!questions && !error && !reject && (
+      {!language && !reject && !error && skill && (
+        <div className="flex flex-1 flex-col justify-center py-6">
+          <p className="mb-1 text-sm text-muted-foreground">
+            Nauka: <span className="font-medium text-foreground">{skill}</span>
+          </p>
+          <h2 className="text-2xl font-semibold tracking-tight">
+            W jakim języku chcesz się uczyć?
+          </h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Wybierz język materiałów wideo. Angielski ma zwykle znacznie więcej treści.
+          </p>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <button
+              onClick={() => setLanguage("pl")}
+              className="rounded-lg border bg-card px-4 py-4 text-left text-base transition-colors hover:border-primary"
+            >
+              <span className="text-lg font-semibold">Polski</span>
+              <span className="mt-1 block text-sm text-muted-foreground">
+                Materiały po polsku
+              </span>
+            </button>
+            <button
+              onClick={() => setLanguage("en")}
+              className="rounded-lg border bg-card px-4 py-4 text-left text-base transition-colors hover:border-primary"
+            >
+              <span className="text-lg font-semibold">English</span>
+              <span className="mt-1 block text-sm text-muted-foreground">
+                Materiały po angielsku
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {language && !questions && !error && !reject && (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-muted-foreground">
           <Loader2 className="size-6 animate-spin" />
           Przygotowuję pytania…

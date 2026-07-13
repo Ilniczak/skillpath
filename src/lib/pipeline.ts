@@ -5,6 +5,15 @@ import { mockModules, mockSummary } from "./mock";
 import { newPathId } from "./store";
 import type { LearnerProfile, Module, Path, VideoCandidate, VideoItem } from "./types";
 
+/** thrown when the finished path has too few on-topic videos to be useful —
+ *  better to fail with guidance than hand the user an empty/off-topic path */
+export class SparsePathError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SparsePathError";
+  }
+}
+
 // difficulty-aware filter thresholds
 function filtersFor(profile: LearnerProfile) {
   return {
@@ -57,65 +66,65 @@ export async function generatePath(profile: LearnerProfile): Promise<Path> {
     ? profile.preferences.join("; ")
     : undefined;
 
-  const modules: Module[] = await Promise.all(
+  // find + re-rank videos for one set of queries; returns [] when nothing fits
+  const pickVideosFor = async (
+    queries: string[],
+    mod: (typeof curriculum.modules)[number]
+  ): Promise<VideoItem[]> => {
+    if (queries.length === 0) return [];
+    // quota guard: query 2 ("full course") fires only when query 1 yields no long video
+    const candidates = await findCandidatesForModule(queries, filters, mod.targetDurationMin);
+    const pickCount = Math.min(2, candidates.length);
+    if (pickCount === 0) return [];
+
+    // findCandidates already returns candidates ranked best-first, so if the AI
+    // re-rank hiccups (occasionally returns non-JSON prose) we still ship the
+    // top-scored videos rather than failing the whole path over one module.
+    let picks: { youtubeId: string; whyThisVideo: string }[];
+    try {
+      picks = await rerankVideos(mod.learningGoal, profile.language, candidates, pickCount, {
+        skill: profile.skill,
+        difficulty: mod.difficulty,
+        targetDurationMin: mod.targetDurationMin,
+        learnerGoal,
+        learnerContext,
+      });
+    } catch (err) {
+      console.error(`Re-ranking failed for module "${mod.title}", falling back to top-ranked candidates`, err);
+      picks = fallbackPair(candidates, pickCount).map((c) => ({
+        youtubeId: c.youtubeId,
+        whyThisVideo: "",
+      }));
+    }
+
+    const byId = new Map(candidates.map((c) => [c.youtubeId, c]));
+    return picks
+      .map((p) => {
+        const c = byId.get(p.youtubeId);
+        if (!c) return null;
+        return {
+          youtubeId: c.youtubeId,
+          title: c.title,
+          channel: c.channel,
+          durationSec: c.durationSec,
+          viewCount: c.viewCount,
+          publishedAt: c.publishedAt,
+          thumbnail: c.thumbnail,
+          whyThisVideo:
+            p.whyThisVideo || "Dobrany na podstawie trafności, popularności i dopasowania długości.",
+        } satisfies VideoItem;
+      })
+      .filter((v): v is VideoItem => v !== null);
+  };
+
+  const rawModules: Module[] = await Promise.all(
     curriculum.modules.map(async (mod, index): Promise<Module> => {
-      // quota guard: query 2 ("full course") fires only when query 1 yields no long video
-      const candidates = await findCandidatesForModule(
-        mod.searchQueries,
-        filters,
-        mod.targetDurationMin
-      );
-      const pickCount = Math.min(2, candidates.length);
-
-      let videos: VideoItem[] = [];
-      if (pickCount > 0) {
-        // findCandidates already returns candidates ranked best-first, so if
-        // the AI re-rank hiccups (occasionally returns non-JSON prose instead
-        // of the requested object) we still ship the top-scored videos rather
-        // than failing the whole path generation over one module.
-        let picks: { youtubeId: string; whyThisVideo: string }[];
-        try {
-          picks = await rerankVideos(
-            mod.learningGoal,
-            profile.language,
-            candidates,
-            pickCount,
-            {
-              skill: profile.skill,
-              difficulty: mod.difficulty,
-              targetDurationMin: mod.targetDurationMin,
-              learnerGoal,
-              learnerContext,
-            }
-          );
-        } catch (err) {
-          console.error(`Re-ranking failed for module "${mod.title}", falling back to top-ranked candidates`, err);
-          picks = fallbackPair(candidates, pickCount).map((c) => ({
-            youtubeId: c.youtubeId,
-            whyThisVideo: "",
-          }));
-        }
-
-        const byId = new Map(candidates.map((c) => [c.youtubeId, c]));
-        videos = picks
-          .map((p) => {
-            const c = byId.get(p.youtubeId);
-            if (!c) return null;
-            return {
-              youtubeId: c.youtubeId,
-              title: c.title,
-              channel: c.channel,
-              durationSec: c.durationSec,
-              viewCount: c.viewCount,
-              publishedAt: c.publishedAt,
-              thumbnail: c.thumbnail,
-              whyThisVideo:
-                p.whyThisVideo || "Dobrany na podstawie trafności, popularności i dopasowania długości.",
-            } satisfies VideoItem;
-          })
-          .filter((v): v is VideoItem => v !== null);
+      let videos = await pickVideosFor(mod.searchQueries, mod);
+      // English fallback: niche non-English topics often have material only in
+      // English — retry with the English queries before giving up on the module
+      if (videos.length === 0 && profile.language !== "en" && mod.searchQueriesEn.length > 0) {
+        videos = await pickVideosFor(mod.searchQueriesEn, mod);
       }
-
       return {
         id: `m${index + 1}`,
         title: mod.title,
@@ -128,13 +137,30 @@ export async function generatePath(profile: LearnerProfile): Promise<Path> {
 
   // drop videos that already appeared in an earlier module (dedupe across path)
   const seen = new Set<string>();
-  for (const mod of modules) {
+  for (const mod of rawModules) {
     mod.videos = mod.videos.filter((v) => {
       if (seen.has(v.youtubeId)) return false;
       seen.add(v.youtubeId);
       return true;
     });
   }
+
+  // hide empty modules entirely, and refuse to ship a path that ended up mostly
+  // empty (niche/untraceable topic) — fewer than 60% of modules filled fails
+  const modules = rawModules.filter((m) => m.videos.length > 0);
+  const required = Math.ceil(curriculum.modules.length * 0.6);
+  if (modules.length < required) {
+    throw new SparsePathError(
+      `Nie udało się zebrać wystarczająco dobrych materiałów wideo dla „${profile.skill}”. Ten temat może być zbyt niszowy — spróbuj ogólniejszego lub bardziej popularnego sformułowania${
+        profile.language === "en" ? "" : " (np. po angielsku)"
+      }.`
+    );
+  }
+  // renumber the surviving modules so the user sees a clean 1..n sequence
+  modules.forEach((m, i) => {
+    m.id = `m${i + 1}`;
+    m.order = i;
+  });
 
   return {
     id,
