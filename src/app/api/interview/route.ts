@@ -5,7 +5,7 @@ import { generateInterview } from "@/lib/anthropic";
 import { mockInterview } from "@/lib/mock";
 import { cacheGet, cacheSet, hashKey, rateLimit } from "@/lib/cache";
 import { clientIp } from "@/lib/request";
-import type { Interview } from "@/lib/types";
+import { INTERVIEW_LOGIC_VERSION, type Interview } from "@/lib/types";
 
 export const runtime = "nodejs";
 
@@ -17,12 +17,31 @@ const Body = z.object({
 const INTERVIEWS_PER_DAY = Number(process.env.INTERVIEWS_PER_DAY ?? 10);
 const INTERVIEW_CACHE_TTL = 7 * 24 * 60 * 60;
 
+const UNCLEAR_MSG =
+  "Nie rozumiem tego tematu. Wpisz konkretną umiejętność, której chcesz się nauczyć — np. „montaż wideo w DaVinci Resolve” albo „podstawy Pythona”.";
+const BLOCKED_MSG =
+  "Nie mogę pomóc w tym temacie. Wybierz umiejętność, której chcesz się bezpiecznie nauczyć.";
+
+/** cheap first pass for obvious junk so we never spend a token on it */
+function looksLikeJunk(s: string): boolean {
+  const t = s.trim();
+  if (t.length < 2) return true;
+  if (!/\p{L}/u.test(t)) return true; // no letters at all (only digits/symbols)
+  if (/^(.)\1+$/u.test(t.replace(/\s/g, ""))) return true; // one repeated char
+  return false;
+}
+
 export async function POST(req: NextRequest) {
   let body: z.infer<typeof Body>;
   try {
     body = Body.parse(await req.json());
   } catch {
     return NextResponse.json({ error: "Nieprawidłowe dane wejściowe." }, { status: 400 });
+  }
+
+  // reject obvious gibberish immediately — no AI call, no cache, no limit spent
+  if (looksLikeJunk(body.skill)) {
+    return NextResponse.json({ error: UNCLEAR_MSG, unclear: true }, { status: 422 });
   }
 
   if (MOCK_MODE) {
@@ -32,9 +51,24 @@ export async function POST(req: NextRequest) {
   // the same skill yields the same questions for everyone — serve popular
   // skills from cache so they cost zero tokens (and don't count against limits)
   const skillNorm = body.skill.trim().toLowerCase().replace(/\s+/g, " ");
-  const cacheKey = `interview:${hashKey(skillNorm, body.language)}`;
+  // bump the version tag whenever validation/prompt logic changes so stale
+  // verdicts (e.g. cached before the safety gate existed) don't slip through —
+  // KEEP IN SYNC with /api/generate
+  const cacheKey = `interview:${hashKey(INTERVIEW_LOGIC_VERSION, skillNorm, body.language)}`;
   const hit = await cacheGet<Interview>(cacheKey);
   if (hit) {
+    if (hit.blocked) {
+      return NextResponse.json(
+        { error: hit.message || BLOCKED_MSG, blocked: true },
+        { status: 422 }
+      );
+    }
+    if (hit.unclear) {
+      return NextResponse.json(
+        { error: hit.message || UNCLEAR_MSG, unclear: true },
+        { status: 422 }
+      );
+    }
     return NextResponse.json({ ...hit, mock: false });
   }
 
@@ -50,7 +84,29 @@ export async function POST(req: NextRequest) {
 
   try {
     const interview = await generateInterview(body.skill, body.language);
+
+    // cache every verdict (a repeated blocked/gibberish query then costs nothing)
     await cacheSet(cacheKey, interview, INTERVIEW_CACHE_TTL);
+
+    if (interview.blocked) {
+      return NextResponse.json(
+        { error: interview.message || BLOCKED_MSG, blocked: true },
+        { status: 422 }
+      );
+    }
+    if (interview.unclear) {
+      return NextResponse.json(
+        { error: interview.message || UNCLEAR_MSG, unclear: true },
+        { status: 422 }
+      );
+    }
+    if (interview.questions.length === 0) {
+      // model returned neither a rejection nor questions — treat as a soft error
+      return NextResponse.json(
+        { error: "Nie udało się przygotować pytań. Spróbuj ponownie." },
+        { status: 500 }
+      );
+    }
     return NextResponse.json({ ...interview, mock: false });
   } catch (err) {
     console.error("interview error", err);

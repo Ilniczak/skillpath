@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Check, Play } from "lucide-react";
 import { Wordmark } from "@/components/Wordmark";
 import { AuthMenu } from "@/components/AuthMenu";
@@ -38,6 +38,12 @@ const STEPS = [
 export default function Home() {
   const router = useRouter();
   const [skill, setSkill] = useState("");
+
+  // restore the last attempt so a user bounced back to rephrase can edit it
+  useEffect(() => {
+    const saved = sessionStorage.getItem("skillpath:skill");
+    if (saved) setSkill(saved);
+  }, []);
 
   function start(value: string) {
     const s = value.trim();

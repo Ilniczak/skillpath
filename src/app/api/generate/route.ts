@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { LearnerProfileSchema, type LearnerProfile } from "@/lib/types";
+import {
+  INTERVIEW_LOGIC_VERSION,
+  LearnerProfileSchema,
+  type Interview,
+  type LearnerProfile,
+} from "@/lib/types";
 import { generatePath } from "@/lib/pipeline";
 import { savePath } from "@/lib/store";
-import { cacheGet, cacheSet, rateLimit, rateLimitRefund } from "@/lib/cache";
+import { cacheGet, cacheSet, hashKey, rateLimit, rateLimitRefund } from "@/lib/cache";
 import { getUserFromRequest, serverAuthEnabled } from "@/lib/authServer";
 import { clientIp } from "@/lib/request";
 import { MOCK_MODE } from "@/lib/env";
@@ -24,6 +29,25 @@ export async function POST(req: NextRequest) {
   const parsed = LearnerProfileSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Nieprawidłowy profil ucznia." }, { status: 400 });
+  }
+
+  // defense-in-depth: if this skill was already judged harmful/unclear by the
+  // interview gate, refuse here too (covers direct API calls that skip the UI)
+  const skillNorm = parsed.data.skill.trim().toLowerCase().replace(/\s+/g, " ");
+  const verdict = await cacheGet<Interview>(
+    `interview:${hashKey(INTERVIEW_LOGIC_VERSION, skillNorm, parsed.data.language)}`
+  );
+  if (verdict?.blocked) {
+    return NextResponse.json(
+      { error: verdict.message || "Nie mogę pomóc w tym temacie." },
+      { status: 422 }
+    );
+  }
+  if (verdict?.unclear) {
+    return NextResponse.json(
+      { error: verdict.message || "Nie rozumiem tego tematu." },
+      { status: 422 }
+    );
   }
 
   // demo installations (no API keys) stay open — generation costs nothing;
