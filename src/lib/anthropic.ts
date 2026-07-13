@@ -117,9 +117,11 @@ export async function generateCurriculum(
 
   const system = `Jesteś projektantem programów nauczania. Na podstawie profilu ucznia zaprojektuj curriculum z 4–8 modułów w logicznej kolejności (od podstaw do zaawansowanych zagadnień, dopasowane do poziomu).
 Wszystkie teksty (summary, title, learningGoal) napisz w języku o kodzie "${lang}".
-KLUCZOWE: dla każdego modułu podaj DOKŁADNIE 2 ZAPYTANIA WYSZUKIWANIA do YouTube (searchQueries) — NIE podawaj linków ani nazw konkretnych filmów. Zapytania w języku "${lang}", takie jakie realnie wpisałby uczeń:
-1. pierwsze — konkretne zapytanie o temat tego modułu,
-2. drugie — nastawione na znalezienie OBSZERNEGO, PEŁNEGO kursu obejmującego temat (użyj fraz typu "pełny kurs", "kompletny kurs", "od podstaw" lub ich odpowiedników w języku "${lang}").${enFallbackRule}
+KLUCZOWE: dla każdego modułu podaj DOKŁADNIE 2 ZAPYTANIA WYSZUKIWANIA do YouTube (searchQueries) — NIE podawaj linków ani nazw konkretnych filmów. Zapytania w języku "${lang}".
+ZASADA NR 1 dla zapytań: mają być KRÓTKIE, SZEROKIE i POPULARNE — takie, jakich naprawdę używa się na YouTube i które ZWRACAJĄ WIELE trafnych filmów. Używaj słów, które twórcy realnie wpisują w tytuły. NIE upychaj w zapytaniu szczegółowego kontekstu ucznia (jego celu, sprzętu, obszaru zastosowania, poziomu trudności) — to zawęża wyniki do zera. Personalizacja ma być w DOBORZE i KOLEJNOŚCI modułów oraz w learningGoal, a NIE w treści zapytania.
+1. pierwsze — proste zapytanie o główny temat modułu (temat + ewentualnie 1 słowo doprecyzowujące),
+2. drugie — nastawione na znalezienie OBSZERNEGO, PEŁNEGO kursu obejmującego temat (użyj fraz typu "pełny kurs", "kompletny kurs", "od podstaw" lub ich odpowiedników w języku "${lang}").
+Przykład (temat "Civilization VI", moduł o dyplomacji): DOBRZE = "Civilization 6 dyplomacja poradnik"; ŹLE = "Civilization 6 dyplomacja i AI na poziomie Emperor unikanie wojen strategia naukowa".${enFallbackRule}
 Zwróć TYLKO obiekt JSON.`;
 
   const levelPl =
@@ -140,9 +142,9 @@ Odpowiedzi z wywiadu:
 ${transcript}
 
 Zaprojektuj program tak, aby:
-- kolejność i dobór modułów realnie realizowały cel ucznia i jego kontekst,
+- kolejność i dobór modułów oraz learningGoal realnie realizowały cel ucznia i jego kontekst (używane narzędzia/sprzęt, obszar zastosowania, na czym mu najbardziej zależy),
 - zakres i tempo pasowały do deklarowanego poziomu oraz dostępnego czasu tygodniowo,
-- searchQueries oraz learningGoal odzwierciedlały KONKRETNE zainteresowania i kontekst z wywiadu (np. używane narzędzia/sprzęt, obszar zastosowania, na czym uczniowi najbardziej zależy).
+- ale searchQueries pozostały SZEROKIE i wyszukiwalne (patrz zasada nr 1) — nie przenoś do nich szczegółów z wywiadu; dopasowanie do ucznia zapewni późniejszy re-ranking filmów.
 Jeśli jakiejś informacji brakuje (pytanie pominięte), przyjmij rozsądne domyślne dla zmotywowanego ucznia i nie zgaduj na siłę.
 
 Zwróć JSON:
