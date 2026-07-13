@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, ChevronDown, Play, Sparkles } from "lucide-react";
 import { cn, formatDuration, formatViews } from "@/lib/utils";
+import { YouTubeIcon } from "@/components/YouTubeIcon";
 import type { VideoItem } from "@/lib/types";
 
 export function VideoRow({
@@ -85,6 +86,15 @@ export function VideoRow({
               <span>{video.whyThisVideo}</span>
             </p>
           )}
+          <a
+            href={`https://www.youtube.com/watch?v=${video.youtubeId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <YouTubeIcon />
+            Obejrzyj na YouTube
+          </a>
         </div>
       )}
     </div>

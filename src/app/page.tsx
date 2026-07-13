@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ArrowRight, Check, Play } from "lucide-react";
 import { Wordmark } from "@/components/Wordmark";
 import { AuthMenu } from "@/components/AuthMenu";
+import { YouTubeIcon } from "@/components/YouTubeIcon";
 import { cn } from "@/lib/utils";
 
 const EXAMPLES = [
@@ -202,7 +203,17 @@ export default function Home() {
       <footer className="border-t border-border/70">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-6 py-10 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <Wordmark href={null} className="text-foreground" />
-          <div className="flex flex-col gap-1 sm:items-end sm:text-right">
+          <div className="flex flex-col gap-1.5 sm:items-end sm:text-right">
+            <a
+              href="https://www.youtube.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="YouTube"
+              className="inline-flex items-center gap-2 text-foreground transition-opacity hover:opacity-80"
+            >
+              <YouTubeIcon className="h-4" />
+              <span className="text-xs font-medium">Filmy dostarcza YouTube</span>
+            </a>
             <p className="max-w-md">
               Zbudowane na oficjalnym YouTube IFrame Player. Filmy należą do ich twórców.
             </p>

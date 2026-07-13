@@ -7,7 +7,6 @@ import {
   BookmarkCheck,
   BookmarkPlus,
   Check,
-  ExternalLink,
   Loader2,
   Share2,
 } from "lucide-react";
@@ -18,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { VideoRow } from "@/components/VideoRow";
+import { YouTubeIcon } from "@/components/YouTubeIcon";
 import { useProgress } from "@/hooks/useProgress";
 import { useUser } from "@/hooks/useUser";
 import {
@@ -219,7 +219,7 @@ export default function PathPage() {
             {watchAllUrl && (
               <a href={watchAllUrl} target="_blank" rel="noopener noreferrer">
                 <Button variant="outline" size="sm" className="mt-4">
-                  <ExternalLink /> Otwórz całość w YouTube
+                  <YouTubeIcon /> Otwórz całość w YouTube
                 </Button>
               </a>
             )}
