@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, HelpCircle, Loader2, LogIn, SearchX, ShieldAlert, SkipForward } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarClock, HelpCircle, Loader2, LogIn, SearchX, ShieldAlert, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Wordmark } from "@/components/Wordmark";
@@ -67,7 +67,7 @@ export default function InterviewPage() {
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [reject, setReject] = useState<{
-    kind: "unclear" | "blocked" | "sparse";
+    kind: "unclear" | "blocked" | "sparse" | "quota";
     message: string;
   } | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -86,34 +86,45 @@ export default function InterviewPage() {
   // once a learning language is chosen, generate the interview in that language
   useEffect(() => {
     if (!skill || !language) return;
-    fetch("/api/interview", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ skill, language }),
-    })
-      .then(async (r) => {
-        const data = await r.json();
-        // 422 = harmful topic (blocked) or not a sensible topic (unclear)
-        if (r.status === 422 && (data.blocked || data.unclear)) {
-          return {
-            reject: {
-              kind: data.blocked ? "blocked" : "unclear",
-              message: data.error as string,
-            },
-          };
-        }
-        if (!r.ok) throw new Error(data.error ?? "Błąd");
-        return data;
-      })
-      .then((data) => {
-        if (data.reject) {
-          setReject(data.reject);
-          return;
-        }
-        setQuestions(data.questions);
-        setMock(Boolean(data.mock));
-      })
-      .catch((e) => setError(String(e.message ?? e)));
+    let cancelled = false;
+
+    (async () => {
+      // send the auth token so the server can skip the interview entirely when
+      // the user's monthly path quota is already used up (saves tokens)
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (supabase) {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (token) headers.Authorization = `Bearer ${token}`;
+      }
+      const r = await fetch("/api/interview", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ skill, language }),
+      });
+      const data = await r.json();
+      if (cancelled) return;
+
+      // 429 = monthly path quota exhausted → don't start the interview at all
+      if (r.status === 429 && data.quotaExhausted) {
+        setReject({ kind: "quota", message: data.error as string });
+        return;
+      }
+      // 422 = harmful topic (blocked) or not a sensible topic (unclear)
+      if (r.status === 422 && (data.blocked || data.unclear)) {
+        setReject({ kind: data.blocked ? "blocked" : "unclear", message: data.error as string });
+        return;
+      }
+      if (!r.ok) throw new Error(data.error ?? "Błąd");
+      setQuestions(data.questions);
+      setMock(Boolean(data.mock));
+    })().catch((e) => {
+      if (!cancelled) setError(String(e.message ?? e));
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [skill, language]);
 
   const current = questions?.[step];
@@ -233,6 +244,8 @@ export default function InterviewPage() {
               <ShieldAlert className="size-7" />
             ) : reject.kind === "sparse" ? (
               <SearchX className="size-7" />
+            ) : reject.kind === "quota" ? (
+              <CalendarClock className="size-7" />
             ) : (
               <HelpCircle className="size-7" />
             )}
@@ -243,18 +256,26 @@ export default function InterviewPage() {
                 ? "Nie mogę pomóc z tym tematem"
                 : reject.kind === "sparse"
                   ? "Za mało materiałów dla tego tematu"
-                  : "Nie rozumiem tego zapytania"}
+                  : reject.kind === "quota"
+                    ? "Wykorzystany limit na ten miesiąc"
+                    : "Nie rozumiem tego zapytania"}
             </h2>
             <p className="mx-auto mt-3 max-w-md text-muted-foreground">{reject.message}</p>
           </div>
-          <Button onClick={() => router.push("/")}>
-            <ArrowLeft />{" "}
-            {reject.kind === "blocked"
-              ? "Wróć"
-              : reject.kind === "sparse"
-                ? "Spróbuj inny temat"
-                : "Spróbuj sformułować inaczej"}
-          </Button>
+          {reject.kind === "quota" ? (
+            <Button onClick={() => router.push("/moje")}>
+              <ArrowLeft /> Moje kursy
+            </Button>
+          ) : (
+            <Button onClick={() => router.push("/")}>
+              <ArrowLeft />{" "}
+              {reject.kind === "blocked"
+                ? "Wróć"
+                : reject.kind === "sparse"
+                  ? "Spróbuj inny temat"
+                  : "Spróbuj sformułować inaczej"}
+            </Button>
+          )}
         </div>
       )}
 

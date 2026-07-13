@@ -69,6 +69,20 @@ export async function rateLimit(
 }
 
 /**
+ * Read the current usage without consuming a slot — used to gate an earlier,
+ * token-spending step (the interview) on a limit only enforced later (path
+ * generation), so an out-of-quota user never triggers the AI call.
+ */
+export async function rateLimitPeek(
+  identifier: string,
+  { limit = 5 }: { limit?: number } = {}
+): Promise<RateResult> {
+  const key = `rl:${identifier}`;
+  const count = (redis ? await redis.get<number>(key) : memoryStore.get<number>(key)) ?? 0;
+  return { ok: count < limit, remaining: Math.max(0, limit - count), limit };
+}
+
+/**
  * Give back one slot consumed by rateLimit — used when a later, unrelated
  * check rejects the request (e.g. the global circuit breaker) so the user's
  * own quota isn't charged for an attempt that never ran.

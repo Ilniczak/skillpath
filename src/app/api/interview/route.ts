@@ -4,6 +4,8 @@ import { MOCK_MODE } from "@/lib/env";
 import { generateInterview } from "@/lib/anthropic";
 import { mockInterview } from "@/lib/mock";
 import { cacheGet, cacheSet, hashKey, rateLimit } from "@/lib/cache";
+import { isUnlimited, peekMonthlyPaths } from "@/lib/quota";
+import { getUserFromRequest, serverAuthEnabled } from "@/lib/authServer";
 import { clientIp } from "@/lib/request";
 import { INTERVIEW_LOGIC_VERSION, type Interview } from "@/lib/types";
 
@@ -21,6 +23,8 @@ const UNCLEAR_MSG =
   "Nie rozumiem tego tematu. Wpisz konkretną umiejętność, której chcesz się nauczyć — np. „montaż wideo w DaVinci Resolve” albo „podstawy Pythona”.";
 const BLOCKED_MSG =
   "Nie mogę pomóc w tym temacie. Wybierz umiejętność, której chcesz się bezpiecznie nauczyć.";
+const QUOTA_MSG =
+  "Wykorzystałeś limit ścieżek w tym miesiącu. Wywiad nie ruszy, bo i tak nie dałoby się zbudować ścieżki — limit odnowi się na początku kolejnego miesiąca.";
 
 /** cheap first pass for obvious junk so we never spend a token on it */
 function looksLikeJunk(s: string): boolean {
@@ -42,6 +46,19 @@ export async function POST(req: NextRequest) {
   // reject obvious gibberish immediately — no AI call, no cache, no limit spent
   if (looksLikeJunk(body.skill)) {
     return NextResponse.json({ error: UNCLEAR_MSG, unclear: true }, { status: 422 });
+  }
+
+  // don't burn tokens on the interview if the logged-in user has already used
+  // up their monthly path quota — they couldn't generate a path anyway. Peek
+  // only (no slot consumed); unlimited/test accounts and demo mode skip this.
+  if (!MOCK_MODE && serverAuthEnabled) {
+    const user = await getUserFromRequest(req);
+    if (user && !isUnlimited(user.email)) {
+      const monthly = await peekMonthlyPaths(user.id);
+      if (!monthly.ok) {
+        return NextResponse.json({ error: QUOTA_MSG, quotaExhausted: true }, { status: 429 });
+      }
+    }
   }
 
   if (MOCK_MODE) {

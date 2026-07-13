@@ -8,6 +8,7 @@ import {
 import { generatePath, SparsePathError } from "@/lib/pipeline";
 import { savePath } from "@/lib/store";
 import { cacheGet, cacheSet, hashKey, rateLimit, rateLimitRefund } from "@/lib/cache";
+import { consumeMonthlyPath, isUnlimited, monthlyPathsKey } from "@/lib/quota";
 import { getUserFromRequest, serverAuthEnabled } from "@/lib/authServer";
 import { clientIp } from "@/lib/request";
 import { MOCK_MODE } from "@/lib/env";
@@ -16,19 +17,8 @@ import { YouTubeQuotaError, secondsUntilQuotaReset } from "@/lib/youtube";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const PATHS_PER_MONTH = Number(process.env.PATHS_PER_MONTH ?? 3);
 /** circuit breaker: total real generations per day across the whole site */
 const GLOBAL_PATHS_PER_DAY = Number(process.env.GLOBAL_PATHS_PER_DAY ?? 200);
-
-/** e-mails exempt from all generation limits (comma-separated, e.g. test accounts) */
-const UNLIMITED_USERS = (process.env.UNLIMITED_USERS ?? "")
-  .split(",")
-  .map((e) => e.trim().toLowerCase())
-  .filter(Boolean);
-
-function isUnlimited(email: string | null): boolean {
-  return email ? UNLIMITED_USERS.includes(email.toLowerCase()) : false;
-}
 
 /** set when YouTube reports quota exhausted; expires at the next quota reset */
 const QUOTA_DEAD_FLAG = "yt:quota-dead";
@@ -99,12 +89,8 @@ export async function POST(req: NextRequest) {
   }
 
   // fixed calendar-month window: key carries the month, TTL only cleans up
-  const month = new Date().toISOString().slice(0, 7);
-  const userKey = `paths:${user.id}:${month}`;
-  const monthly = await rateLimit(userKey, {
-    limit: PATHS_PER_MONTH,
-    windowSeconds: 32 * 24 * 60 * 60,
-  });
+  const userKey = monthlyPathsKey(user.id);
+  const monthly = await consumeMonthlyPath(user.id);
   if (!monthly.ok) {
     return NextResponse.json(
       {
