@@ -17,6 +17,10 @@ export const env = {
 
   /** force demo data even when keys are present (handy in dev) */
   forceMock: process.env.SKILLPATH_MOCK === "1",
+
+  /** enable the paid Claude web-search resources (websites/blogs + series).
+   *  Defaults ON when an Anthropic key is present; set to "0" to disable. */
+  webSearch: (process.env.SKILLPATH_WEBSEARCH ?? "1") !== "0",
 };
 
 export const hasAnthropic = env.anthropicKey.length > 0;

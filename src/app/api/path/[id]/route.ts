@@ -8,7 +8,17 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const path = await getPath(id);
+  let path;
+  try {
+    path = await getPath(id);
+  } catch (err) {
+    // storage (Redis) unreachable — answer with JSON so the client can show it
+    console.error("path read error", err);
+    return NextResponse.json(
+      { error: "Serwis chwilowo nie odpowiada. Spróbuj ponownie za chwilę." },
+      { status: 503 }
+    );
+  }
   if (!path) {
     return NextResponse.json({ error: "Nie znaleziono ścieżki." }, { status: 404 });
   }

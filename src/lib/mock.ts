@@ -1,4 +1,11 @@
-import type { Interview, LearnerProfile, Module, VideoItem } from "./types";
+import type {
+  Compendium,
+  Interview,
+  LearnerProfile,
+  Module,
+  ResourceGroup,
+  VideoItem,
+} from "./types";
 
 /**
  * Realistic canned data so the full flow works before any API keys are set.
@@ -76,6 +83,11 @@ export function mockModules(skill: string): Module[] {
       id: `m${i + 1}`,
       title,
       learningGoal: `Opanuj: ${title.toLowerCase()} w kontekście „${skill}”.`,
+      keyPoints: [
+        `Najważniejsza idea modułu „${title}” w praktyce.`,
+        "Typowy błąd początkujących i jak go uniknąć.",
+        "Jedno ćwiczenie utrwalające materiał.",
+      ],
       order: i,
       videos: [
         {
@@ -90,6 +102,50 @@ export function mockModules(skill: string): Module[] {
 
 export function mockSummary(skill: string): string {
   return `Przykładowa ścieżka nauki „${skill}” w 6 modułach — od podstaw do projektu końcowego.`;
+}
+
+export function mockCompendium(skill: string): Compendium {
+  return {
+    overview: `„${skill}” to temat, który najlepiej opanować łącząc uporządkowaną teorię z praktyką. To przykładowe kompendium — po dodaniu kluczy API zostanie wygenerowane realnie pod Twój profil i cel.`,
+    keyConcepts: [
+      { term: "Fundamenty", explanation: "Podstawowe pojęcia, bez których dalsze moduły nie mają sensu." },
+      { term: "Praktyka", explanation: "Nauka przez robienie — projekty ważniejsze niż bierne oglądanie." },
+      { term: "Iteracja", explanation: "Regularne, krótkie sesje biją rzadkie maratony nauki." },
+    ],
+    howToLearn:
+      "Ucz się po kolei, po każdym module wykonaj małe ćwiczenie, a co tydzień wracaj do wcześniejszego materiału, aby go utrwalić.",
+  };
+}
+
+export function mockResources(skill: string): ResourceGroup[] {
+  return [
+    {
+      kind: "article",
+      items: [
+        {
+          kind: "article",
+          title: `Przykładowy artykuł naukowy o „${skill}”`,
+          url: "https://doi.org/10.0000/example",
+          source: "Journal of Examples",
+          description: "Demonstracyjna pozycja — realne artykuły pochodzą z Crossref/arXiv.",
+          meta: { authors: "A. Kowalski, B. Nowak", year: 2023, citations: 42 },
+        },
+      ],
+    },
+    {
+      kind: "podcast",
+      items: [
+        {
+          kind: "podcast",
+          title: `Podcast o „${skill}”`,
+          url: "https://podcasts.apple.com/example",
+          source: "Example Media",
+          description: "Demonstracyjna pozycja — realne podcasty pochodzą z iTunes.",
+          meta: { durationLabel: "120 odcinków" },
+        },
+      ],
+    },
+  ];
 }
 
 export const MOCK_PROFILE_DEFAULT: Omit<LearnerProfile, "skill"> = {

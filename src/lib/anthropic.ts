@@ -4,6 +4,8 @@ import { env } from "./env";
 import {
   InterviewSchema,
   CurriculumSchema,
+  CompendiumSchema,
+  type Compendium,
   type Interview,
   type Curriculum,
   type LearnerProfile,
@@ -12,13 +14,13 @@ import {
 } from "./types";
 
 let client: Anthropic | null = null;
-function getClient(): Anthropic {
+export function getClient(): Anthropic {
   if (!client) client = new Anthropic({ apiKey: env.anthropicKey });
   return client;
 }
 
 /** Pull the first JSON object/array out of a model response and parse it. */
-function extractJson(text: string): unknown {
+export function extractJson(text: string): unknown {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
   const body = fenced ? fenced[1] : text;
   const start = body.search(/[[{]/);
@@ -57,6 +59,9 @@ async function completeJson<T>(
   const res = await getClient().messages.create({
     model,
     max_tokens: maxTokens,
+    // Sonnet 5 thinks by default and the thinking counts toward max_tokens,
+    // which truncated (or emptied) the JSON — these calls don't need it
+    thinking: { type: "disabled" },
     system: `${system}\n\nOdpowiadaj wyłącznie surowym obiektem JSON — bez markdown, bez komentarza, bez tekstu przed ani po.`,
     messages: [{ role: "user", content: user }],
   });
@@ -64,6 +69,11 @@ async function completeJson<T>(
     .filter((b): b is Anthropic.TextBlock => b.type === "text")
     .map((b) => b.text)
     .join("");
+  if (res.stop_reason === "max_tokens") {
+    throw new Error(
+      `Model response cut off at max_tokens=${maxTokens} (output ${res.usage.output_tokens} tokens)`
+    );
+  }
   return schema.parse(extractJson(text));
 }
 
@@ -116,7 +126,8 @@ export async function generateCurriculum(
     : `\nPole "searchQueriesEn" zostaw jako pustą listę [].`;
 
   const system = `Jesteś projektantem programów nauczania. Na podstawie profilu ucznia zaprojektuj curriculum z 4–8 modułów w logicznej kolejności (od podstaw do zaawansowanych zagadnień, dopasowane do poziomu).
-Wszystkie teksty (summary, title, learningGoal) napisz w języku o kodzie "${lang}".
+Wszystkie teksty (summary, title, learningGoal, keyPoints) napisz w języku o kodzie "${lang}".
+Dla KAŻDEGO modułu dodaj "keyPoints": 3–5 zwięzłych, konkretnych wniosków/tez do zapamiętania (nie pytania, nie ogólniki) — tak, aby moduł czytało się jak rozdział, a nie samą playlistę.
 KLUCZOWE: dla każdego modułu podaj DOKŁADNIE 2 ZAPYTANIA WYSZUKIWANIA do YouTube (searchQueries) — NIE podawaj linków ani nazw konkretnych filmów. Zapytania w języku "${lang}".
 ZASADA NR 1 dla zapytań: mają być KRÓTKIE, SZEROKIE i POPULARNE — takie, jakich naprawdę używa się na YouTube i które ZWRACAJĄ WIELE trafnych filmów. Używaj słów, które twórcy realnie wpisują w tytuły. NIE upychaj w zapytaniu szczegółowego kontekstu ucznia (jego celu, sprzętu, obszaru zastosowania, poziomu trudności) — to zawęża wyniki do zera. Personalizacja ma być w DOBORZE i KOLEJNOŚCI modułów oraz w learningGoal, a NIE w treści zapytania.
 1. pierwsze — proste zapytanie o główny temat modułu (temat + ewentualnie 1 słowo doprecyzowujące),
@@ -148,9 +159,31 @@ Zaprojektuj program tak, aby:
 Jeśli jakiejś informacji brakuje (pytanie pominięte), przyjmij rozsądne domyślne dla zmotywowanego ucznia i nie zgaduj na siłę.
 
 Zwróć JSON:
-{"summary":"jedno zdanie o ścieżce","modules":[{"title":"...","learningGoal":"...","searchQueries":["...","..."],"searchQueriesEn":${needsEnFallback ? '["...","..."]' : "[]"},"targetDurationMin":60,"difficulty":"beginner"}]}`;
+{"summary":"jedno zdanie o ścieżce","modules":[{"title":"...","learningGoal":"...","keyPoints":["...","..."],"searchQueries":["...","..."],"searchQueriesEn":${needsEnFallback ? '["...","..."]' : "[]"},"targetDurationMin":60,"difficulty":"beginner"}]}`;
 
-  return completeJson(system, user, CurriculumSchema, 2500);
+  // compendium is generated separately (generateCompendium) — together they
+  // overflowed a single response and took too long
+  return completeJson(system, user, CurriculumSchema, 6000);
+}
+
+/* -------------------------------- compendium -------------------------------- */
+
+export async function generateCompendium(
+  profile: LearnerProfile
+): Promise<Compendium> {
+  const lang = profile.language;
+  const system = `Jesteś autorem zwięzłych kompendiów wiedzy. Przygotuj KOMPENDIUM tematu w języku o kodzie "${lang}":
+- "overview": 3–5 zdań wprowadzających w temat i wyjaśniających, dlaczego warto się go uczyć,
+- "keyConcepts": 4–8 kluczowych pojęć/idei ({"term","explanation"}), które uczeń musi zrozumieć — każde wyjaśnienie w 1–2 zdaniach,
+- "howToLearn": 2–3 zdania praktycznej rady, jak najlepiej uczyć się tej umiejętności.
+Zwróć TYLKO obiekt JSON.`;
+  const user = `Umiejętność: ${profile.skill}
+Poziom ucznia: ${profile.level}
+Cel ucznia: ${profile.goal || "(nie podano)"}
+
+Zwróć JSON:
+{"overview":"...","keyConcepts":[{"term":"...","explanation":"..."}],"howToLearn":"..."}`;
+  return completeJson(system, user, CompendiumSchema, 3000);
 }
 
 /* --------------------------------- re-ranking ------------------------------- */

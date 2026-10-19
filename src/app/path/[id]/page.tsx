@@ -7,7 +7,12 @@ import {
   BookmarkCheck,
   BookmarkPlus,
   Check,
+  GraduationCap,
+  Globe,
+  Lightbulb,
   Loader2,
+  Mic,
+  Newspaper,
   Share2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { VideoRow } from "@/components/VideoRow";
+import { ResourceSection } from "@/components/ResourceSection";
 import { YouTubeIcon } from "@/components/YouTubeIcon";
 import { useProgress } from "@/hooks/useProgress";
 import { useUser } from "@/hooks/useUser";
@@ -67,7 +73,14 @@ export default function PathPage() {
           setPath(fallback.data);
           return;
         }
-        throw new Error((await r.json()).error ?? "Nie znaleziono ścieżki");
+        // a crashed route may answer with an empty/non-JSON body
+        const data = await r.json().catch(() => ({}));
+        throw new Error(
+          data.error ??
+            (r.status >= 500
+              ? "Serwis chwilowo nie odpowiada. Spróbuj ponownie za chwilę."
+              : "Nie znaleziono ścieżki")
+        );
       } catch (e) {
         if (!cancelled) setError(String((e as Error).message ?? e));
       }
@@ -225,6 +238,34 @@ export default function PathPage() {
             )}
           </div>
 
+          {path.compendium && (
+            <div className="mt-8 rounded-xl border bg-card p-5">
+              <h2 className="flex items-center gap-2 font-semibold">
+                <Lightbulb className="size-4 text-primary" />
+                Kompendium wiedzy
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                {path.compendium.overview}
+              </p>
+              {path.compendium.keyConcepts.length > 0 && (
+                <dl className="mt-4 space-y-2">
+                  {path.compendium.keyConcepts.map((c) => (
+                    <div key={c.term} className="text-sm">
+                      <dt className="inline font-medium">{c.term}:</dt>{" "}
+                      <dd className="inline text-muted-foreground">{c.explanation}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {path.compendium.howToLearn && (
+                <p className="mt-4 flex gap-2 text-sm text-muted-foreground">
+                  <GraduationCap className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <span>{path.compendium.howToLearn}</span>
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="mt-8 space-y-8">
             {path.modules.map((mod) => {
               const done = mod.videos.filter((v) => isWatched(v.youtubeId)).length;
@@ -249,6 +290,16 @@ export default function PathPage() {
                       </p>
                     </div>
                   </div>
+                  {mod.keyPoints.length > 0 && (
+                    <ul className="mb-3 ml-10 space-y-1">
+                      {mod.keyPoints.map((point, i) => (
+                        <li key={i} className="flex gap-2 text-sm text-muted-foreground">
+                          <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary/50" />
+                          <span>{point}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <div className="ml-10 space-y-2">
                     {mod.videos.length === 0 && (
                       <p className="text-sm text-muted-foreground">
@@ -267,6 +318,44 @@ export default function PathPage() {
                 </section>
               );
             })}
+          </div>
+
+          <div className="mt-12 space-y-6">
+            <h2 className="display text-2xl">Materiały do nauki</h2>
+            <ResourceSection
+              title="Artykuły naukowe"
+              icon={Newspaper}
+              items={path.resources.find((g) => g.kind === "article")?.items ?? []}
+            />
+            <ResourceSection
+              title="Podcasty"
+              icon={Mic}
+              items={path.resources.find((g) => g.kind === "podcast")?.items ?? []}
+            />
+            {!path.mock && (
+              <>
+                <ResourceSection
+                  title="Strony i blogi"
+                  icon={Globe}
+                  lazy={{
+                    pathId: id,
+                    skill: path.profile.skill,
+                    lang: path.profile.language,
+                    type: "website",
+                  }}
+                />
+                <ResourceSection
+                  title="Serie i kursy"
+                  icon={GraduationCap}
+                  lazy={{
+                    pathId: id,
+                    skill: path.profile.skill,
+                    lang: path.profile.language,
+                    type: "series",
+                  }}
+                />
+              </>
+            )}
           </div>
 
           <div className="mt-12 flex justify-center">

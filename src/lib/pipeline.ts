@@ -1,9 +1,44 @@
 import { MOCK_MODE } from "./env";
-import { generateCurriculum, rerankVideos } from "./anthropic";
+import { generateCompendium, generateCurriculum, rerankVideos } from "./anthropic";
 import { findCandidatesForModule, isLongVideo, isShortVideo } from "./youtube";
-import { mockModules, mockSummary } from "./mock";
+import { mockCompendium, mockModules, mockResources, mockSummary } from "./mock";
+import { findArticles } from "./sources/scholar";
+import { findPodcasts } from "./sources/podcasts";
 import { newPathId } from "./store";
-import type { LearnerProfile, Module, Path, VideoCandidate, VideoItem } from "./types";
+import type {
+  LearnerProfile,
+  Module,
+  Path,
+  Resource,
+  ResourceGroup,
+  VideoCandidate,
+  VideoItem,
+} from "./types";
+
+/**
+ * Eager resource groups fetched at generation time: only the free, fast,
+ * keyless APIs (scholarly articles, podcasts). Web-search categories
+ * (websites/series) are paid and fetched lazily on demand. A source throwing
+ * must never sink the whole path — degrade that group to empty.
+ */
+async function buildEagerResources(profile: LearnerProfile): Promise<ResourceGroup[]> {
+  const settle = async (p: Promise<Resource[]>): Promise<Resource[]> => {
+    try {
+      return await p;
+    } catch (err) {
+      console.error("Eager resource source failed", err);
+      return [];
+    }
+  };
+  const [articles, podcasts] = await Promise.all([
+    settle(findArticles(profile.skill)),
+    settle(findPodcasts(profile.skill, profile.language)),
+  ]);
+  const groups: ResourceGroup[] = [];
+  if (articles.length) groups.push({ kind: "article", items: articles });
+  if (podcasts.length) groups.push({ kind: "podcast", items: podcasts });
+  return groups;
+}
 
 /** thrown when the finished path has too few on-topic videos to be useful —
  *  better to fail with guidance than hand the user an empty/off-topic path */
@@ -52,13 +87,24 @@ export async function generatePath(profile: LearnerProfile): Promise<Path> {
       createdAt,
       profile,
       summary: mockSummary(profile.skill),
+      compendium: mockCompendium(profile.skill),
       modules: mockModules(profile.skill),
+      resources: mockResources(profile.skill),
       status: "ready",
       mock: true,
     };
   }
 
-  const curriculum = await generateCurriculum(profile);
+  // curriculum, compendium and the free resource lookups are independent;
+  // the compendium is an extra — its failure must not sink the path
+  const [curriculum, compendium, eagerResources] = await Promise.all([
+    generateCurriculum(profile),
+    generateCompendium(profile).catch((err) => {
+      console.error("Compendium generation failed", err);
+      return undefined;
+    }),
+    buildEagerResources(profile),
+  ]);
   const filters = filtersFor(profile);
   // soft signals reused for every module's video re-ranking
   const learnerGoal = profile.goal || undefined;
@@ -129,6 +175,7 @@ export async function generatePath(profile: LearnerProfile): Promise<Path> {
         id: `m${index + 1}`,
         title: mod.title,
         learningGoal: mod.learningGoal,
+        keyPoints: mod.keyPoints,
         order: index,
         videos,
       };
@@ -167,7 +214,9 @@ export async function generatePath(profile: LearnerProfile): Promise<Path> {
     createdAt,
     profile,
     summary: curriculum.summary,
+    compendium,
     modules,
+    resources: eagerResources,
     status: "ready",
     mock: false,
   };

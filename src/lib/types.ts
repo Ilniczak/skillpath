@@ -63,6 +63,9 @@ export type Interview = z.infer<typeof InterviewSchema>;
 export const CurriculumModuleSchema = z.object({
   title: z.string(),
   learningGoal: z.string(),
+  /** 3–5 concise takeaways that make the module read like a chapter, not just a
+   *  playlist — authored alongside the curriculum so no extra Claude call */
+  keyPoints: z.array(z.string()).max(6).default([]),
   searchQueries: z.array(z.string()).min(1).max(3),
   /** English fallback queries, used when the profile language is not English
    *  and the primary (localized) search finds no on-topic material */
@@ -72,11 +75,67 @@ export const CurriculumModuleSchema = z.object({
 });
 export type CurriculumModule = z.infer<typeof CurriculumModuleSchema>;
 
+/* ------------------------------------------------------------------ *
+ *  Compendium — the textual knowledge layer over the video path       *
+ * ------------------------------------------------------------------ */
+
+export const KeyConceptSchema = z.object({
+  term: z.string(),
+  explanation: z.string(),
+});
+export type KeyConcept = z.infer<typeof KeyConceptSchema>;
+
+export const CompendiumSchema = z.object({
+  /** a few sentences framing the whole topic and why it matters */
+  overview: z.string(),
+  /** the essential vocabulary/ideas a learner must internalise */
+  keyConcepts: z.array(KeyConceptSchema).max(10).default([]),
+  /** short guidance on how to approach learning this skill */
+  howToLearn: z.string().default(""),
+});
+export type Compendium = z.infer<typeof CompendiumSchema>;
+
 export const CurriculumSchema = z.object({
   summary: z.string(),
+  /** optional richer knowledge layer — folded into this same Claude call */
+  compendium: CompendiumSchema.optional(),
   modules: z.array(CurriculumModuleSchema).min(3).max(8),
 });
 export type Curriculum = z.infer<typeof CurriculumSchema>;
+
+/* ------------------------------------------------------------------ *
+ *  Resources — real, grounded links from free APIs + web search       *
+ * ------------------------------------------------------------------ */
+
+export const RESOURCE_KINDS = ["article", "podcast", "website", "series"] as const;
+export type ResourceKind = (typeof RESOURCE_KINDS)[number];
+
+export const ResourceSchema = z.object({
+  kind: z.enum(RESOURCE_KINDS),
+  title: z.string().min(1).max(300),
+  /** MUST be a real URL from a grounded source (API result or web-search hit) */
+  url: z.string().url(),
+  /** publisher, host, channel or author */
+  source: z.string().max(200).default(""),
+  description: z.string().max(600).default(""),
+  meta: z
+    .object({
+      year: z.number().int().optional(),
+      authors: z.string().max(300).optional(),
+      citations: z.number().int().optional(),
+      durationLabel: z.string().max(40).optional(),
+      publishedAt: z.string().max(40).optional(),
+    })
+    .partial()
+    .default({}),
+});
+export type Resource = z.infer<typeof ResourceSchema>;
+
+export const ResourceGroupSchema = z.object({
+  kind: z.enum(RESOURCE_KINDS),
+  items: z.array(ResourceSchema).default([]),
+});
+export type ResourceGroup = z.infer<typeof ResourceGroupSchema>;
 
 /* ------------------------------------------------------------------ *
  *  Final path (curriculum + verified videos)                          *
@@ -98,6 +157,8 @@ export const ModuleSchema = z.object({
   id: z.string(),
   title: z.string(),
   learningGoal: z.string(),
+  /** chapter-style takeaways carried over from the curriculum */
+  keyPoints: z.array(z.string()).default([]),
   order: z.number().int(),
   videos: z.array(VideoItemSchema),
 });
@@ -108,7 +169,11 @@ export const PathSchema = z.object({
   createdAt: z.string(),
   profile: LearnerProfileSchema,
   summary: z.string(),
+  /** textual knowledge layer (optional so pre-v2 stored paths still parse) */
+  compendium: CompendiumSchema.optional(),
   modules: z.array(ModuleSchema),
+  /** eager resource groups (articles, podcasts); lazy ones are fetched on demand */
+  resources: z.array(ResourceGroupSchema).default([]),
   status: z.enum(["generating", "ready"]).default("ready"),
   mock: z.boolean().default(false),
 });

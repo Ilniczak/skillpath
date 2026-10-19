@@ -102,7 +102,7 @@ export default function InterviewPage() {
         headers,
         body: JSON.stringify({ skill, language }),
       });
-      const data = await r.json();
+      const data = await r.json().catch(() => ({}));
       if (cancelled) return;
 
       // 429 = monthly path quota exhausted → don't start the interview at all
@@ -115,7 +115,7 @@ export default function InterviewPage() {
         setReject({ kind: data.blocked ? "blocked" : "unclear", message: data.error as string });
         return;
       }
-      if (!r.ok) throw new Error(data.error ?? "Błąd");
+      if (!r.ok) throw new Error(data.error ?? "Serwis chwilowo nie odpowiada. Spróbuj ponownie za chwilę.");
       setQuestions(data.questions);
       setMock(Boolean(data.mock));
     })().catch((e) => {
@@ -152,7 +152,7 @@ export default function InterviewPage() {
         headers,
         body: JSON.stringify(profile),
       });
-      const data = await r.json();
+      const data = await r.json().catch(() => ({}));
       if (r.status === 401) {
         router.push("/login?next=/interview");
         return;
