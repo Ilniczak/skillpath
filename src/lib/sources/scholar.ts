@@ -11,7 +11,7 @@ import type { Resource } from "../types";
  */
 
 const TTL = 60 * 60 * 24 * 7; // 7 days
-const UA = "SkillPath/1.0 (learning-path builder; mailto:hello@skillpath.app)";
+const UA = "SkillPath/1.0 (+https://github.com/Ilniczak/skillpath)";
 
 /* --------------------------------- Crossref -------------------------------- */
 

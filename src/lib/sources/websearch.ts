@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { env } from "../env";
-import { cached, hashKey } from "../cache";
+import { env, MOCK_MODE } from "../env";
+import { cacheGet, cached, hashKey } from "../cache";
 import { getClient, extractJson } from "../anthropic";
 import { ResourceSchema, type Resource, type ResourceKind } from "../types";
 
@@ -22,8 +22,24 @@ import { ResourceSchema, type Resource, type ResourceKind } from "../types";
 const TTL = 60 * 60 * 24 * 7; // 7 days
 const MAX_TOOL_TURNS = 4; // guard against pause_turn loops
 
-/** whether the paid web-search path is enabled at all */
-export const webSearchEnabled = env.webSearch && env.anthropicKey.length > 0;
+const DEFAULT_LIMIT = 6;
+
+/** whether the paid web-search path is enabled at all (never in demo mode) */
+export const webSearchEnabled =
+  env.webSearch && env.anthropicKey.length > 0 && !MOCK_MODE;
+
+const cacheKey = (skill: string, language: string, kind: ResourceKind, limit: number) =>
+  `res:web:${hashKey(kind, skill, language, limit)}`;
+
+/** Already-paid-for results, or null. Lets the route serve them without
+ *  spending anyone's daily allowance. */
+export function peekWebResources(
+  skill: string,
+  language: string,
+  kind: "website" | "series"
+): Promise<Resource[] | null> {
+  return cacheGet<Resource[]>(cacheKey(skill, language, kind, DEFAULT_LIMIT));
+}
 
 const WebPickSchema = z.object({
   items: z
@@ -75,11 +91,10 @@ export async function findWebResources(
   skill: string,
   language: string,
   kind: "website" | "series",
-  limit = 6
+  limit = DEFAULT_LIMIT
 ): Promise<Resource[]> {
   if (!webSearchEnabled) return [];
-  const key = `res:web:${hashKey(kind, skill, language, limit)}`;
-  return cached(key, TTL, async () => {
+  return cached(cacheKey(skill, language, kind, limit), TTL, async () => {
     const client = getClient();
     const messages: Anthropic.MessageParam[] = [
       {
