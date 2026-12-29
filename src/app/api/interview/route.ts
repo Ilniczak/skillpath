@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { MOCK_MODE } from "@/lib/env";
 import { generateInterview } from "@/lib/anthropic";
-import { mockInterview } from "@/lib/mock";
+import { DEMO_TOPIC_MISSING, demoInterview } from "@/lib/demo";
+import { findDemoTopic } from "@/lib/demoTopics";
 import { cacheGet, cacheSet, hashKey, rateLimit } from "@/lib/cache";
 import { isUnlimited, peekMonthlyPaths } from "@/lib/quota";
 import { getUserFromRequest, serverAuthEnabled } from "@/lib/authServer";
@@ -62,7 +63,11 @@ export async function POST(req: NextRequest) {
   }
 
   if (MOCK_MODE) {
-    return NextResponse.json({ ...mockInterview(body.skill), mock: true });
+    const topic = findDemoTopic(body.skill);
+    if (!topic) {
+      return NextResponse.json({ error: DEMO_TOPIC_MISSING, unclear: true }, { status: 422 });
+    }
+    return NextResponse.json({ ...demoInterview(topic.label), mock: true });
   }
 
   // the same skill yields the same questions for everyone — serve popular

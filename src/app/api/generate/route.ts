@@ -10,8 +10,8 @@ import { savePath } from "@/lib/store";
 import { cacheGet, cacheSet, hashKey, rateLimit, rateLimitRefund } from "@/lib/cache";
 import { consumeMonthlyPath, isUnlimited, monthlyPathsKey } from "@/lib/quota";
 import { getUserFromRequest, serverAuthEnabled } from "@/lib/authServer";
-import { clientIp } from "@/lib/request";
 import { MOCK_MODE } from "@/lib/env";
+import { DEMO_TOPIC_MISSING, demoPathId } from "@/lib/demo";
 import { YouTubeQuotaError, secondsUntilQuotaReset } from "@/lib/youtube";
 
 export const runtime = "nodejs";
@@ -31,6 +31,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Nieprawidłowy profil ucznia." }, { status: 400 });
   }
 
+  // demo mode: hand back a prepared path — nothing is generated or stored
+  if (MOCK_MODE) {
+    const id = demoPathId(parsed.data);
+    return id
+      ? NextResponse.json({ id, remaining: 0 })
+      : NextResponse.json({ error: DEMO_TOPIC_MISSING }, { status: 422 });
+  }
+
   // defense-in-depth: if this skill was already judged harmful/unclear by the
   // interview gate, refuse here too (covers direct API calls that skip the UI)
   const skillNorm = parsed.data.skill.trim().toLowerCase().replace(/\s+/g, " ");
@@ -48,19 +56,6 @@ export async function POST(req: NextRequest) {
       { error: verdict.message || "Nie rozumiem tego tematu." },
       { status: 422 }
     );
-  }
-
-  // demo installations (no API keys) stay open — generation costs nothing;
-  // a loose IP limit only guards storage
-  if (MOCK_MODE) {
-    const limit = await rateLimit(`mock:${clientIp(req)}`, { limit: 20 });
-    if (!limit.ok) {
-      return NextResponse.json(
-        { error: "Zbyt wiele ścieżek demo na dziś. Spróbuj jutro." },
-        { status: 429 }
-      );
-    }
-    return generateAndSave(parsed.data, 0);
   }
 
   // fail fast while YouTube quota is dead — no Claude call, no quota charged

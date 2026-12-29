@@ -1,11 +1,12 @@
 "use client";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { DEMO } from "./demoTopics";
 
 /**
  * Browser-side Supabase client. Uses ONLY the public URL + anon key — safe to
  * expose; row-level security (RLS) policies in Postgres are what protect the
- * data. When the env vars are absent (local dev before setup), the client is
+ * data. When the env vars are absent or the site runs as a demo, the client is
  * null and every account feature hides itself gracefully.
  */
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -17,6 +18,6 @@ const anonKey =
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 export const supabase: SupabaseClient | null =
-  url && anonKey ? createClient(url, anonKey) : null;
+  url && anonKey && !DEMO ? createClient(url, anonKey) : null;
 
 export const authEnabled = Boolean(supabase);

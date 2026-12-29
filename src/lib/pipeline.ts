@@ -1,7 +1,5 @@
-import { MOCK_MODE } from "./env";
 import { generateCompendium, generateCurriculum, rerankVideos } from "./anthropic";
 import { findCandidatesForModule, isLongVideo, isShortVideo } from "./youtube";
-import { mockCompendium, mockModules, mockResources, mockSummary } from "./mock";
 import { findArticles } from "./sources/scholar";
 import { findPodcasts } from "./sources/podcasts";
 import { newPathId } from "./store";
@@ -80,20 +78,6 @@ function fallbackPair(candidates: VideoCandidate[], count: number): VideoCandida
 export async function generatePath(profile: LearnerProfile): Promise<Path> {
   const id = newPathId();
   const createdAt = new Date().toISOString();
-
-  if (MOCK_MODE) {
-    return {
-      id,
-      createdAt,
-      profile,
-      summary: mockSummary(profile.skill),
-      compendium: mockCompendium(profile.skill),
-      modules: mockModules(profile.skill),
-      resources: mockResources(profile.skill),
-      status: "ready",
-      mock: true,
-    };
-  }
 
   // curriculum, compendium and the free resource lookups are independent;
   // the compendium is an extra — its failure must not sink the path

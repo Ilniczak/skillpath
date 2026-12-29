@@ -7,14 +7,11 @@ import { Wordmark } from "@/components/Wordmark";
 import { AuthMenu } from "@/components/AuthMenu";
 import { YouTubeIcon } from "@/components/YouTubeIcon";
 import { useUser } from "@/hooks/useUser";
+import { DEMO, DEMO_TOPICS, findDemoTopic } from "@/lib/demoTopics";
 import { cn } from "@/lib/utils";
 
-const EXAMPLES = [
-  "montaż w DaVinci Resolve",
-  "podstawy Pythona",
-  "gra na gitarze",
-  "Excel dla analityków",
-];
+// in demo mode these are also the only topics with a prepared path
+const EXAMPLES = DEMO_TOPICS.map((t) => t.label);
 
 const MARQUEE = [
   "Python", "Figma", "Gitara", "Excel", "Blender", "React", "Fotografia",
@@ -41,6 +38,7 @@ export default function Home() {
   const { user, authEnabled } = useUser();
   const [skill, setSkill] = useState("");
   const [needsLogin, setNeedsLogin] = useState(false);
+  const [notInDemo, setNotInDemo] = useState(false);
 
   // restore the last attempt so a user bounced back to rephrase can edit it
   useEffect(() => {
@@ -49,8 +47,16 @@ export default function Home() {
   }, []);
 
   function start(value: string) {
-    const s = value.trim();
+    let s = value.trim();
     if (!s) return;
+    if (DEMO) {
+      const topic = findDemoTopic(s);
+      if (!topic) {
+        setNotInDemo(true);
+        return;
+      }
+      s = topic.label;
+    }
     sessionStorage.setItem("skillpath:skill", s);
     // building a path requires an account — stop here and ask to log in first,
     // instead of walking a logged-out visitor through the whole interview
@@ -81,7 +87,7 @@ export default function Home() {
               Podgląd
             </a>
             <span className="rounded-full border px-2.5 py-0.5 text-[0.7rem] font-medium uppercase tracking-wider">
-              Beta
+              {DEMO ? "Demo" : "Beta"}
             </span>
             <AuthMenu />
           </nav>
@@ -121,6 +127,7 @@ export default function Home() {
                   onChange={(e) => {
                     setSkill(e.target.value);
                     if (needsLogin) setNeedsLogin(false);
+                    if (notInDemo) setNotInDemo(false);
                   }}
                   placeholder="np. montaż wideo w DaVinci Resolve"
                   aria-label="Umiejętność, której chcesz się nauczyć"
@@ -159,8 +166,24 @@ export default function Home() {
                 </div>
               )}
 
+              {DEMO && (
+                <p
+                  role="status"
+                  className={cn(
+                    "mt-5 text-sm",
+                    notInDemo ? "text-primary" : "text-muted-foreground"
+                  )}
+                >
+                  {notInDemo
+                    ? "Tego tematu nie ma w demo. Wybierz jedną z czterech gotowych ścieżek."
+                    : "To jest demo z czterema gotowymi ścieżkami. Nie musisz zakładać konta."}
+                </p>
+              )}
+
               <div className="mt-5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm">
-                <span className="text-muted-foreground">Wypróbuj:</span>
+                <span className="text-muted-foreground">
+                  {DEMO ? "Gotowe ścieżki:" : "Wypróbuj:"}
+                </span>
                 {EXAMPLES.map((ex, i) => (
                   <span key={ex} className="flex items-center gap-2.5">
                     <button

@@ -35,7 +35,7 @@ export function VideoRow({
 
         <button
           onClick={() => setOpen((o) => !o)}
-          className="group relative aspect-video h-14 shrink-0 overflow-hidden rounded-md bg-muted"
+          className="group relative aspect-video h-10 shrink-0 sm:h-14 overflow-hidden rounded-md bg-muted"
         >
           {video.thumbnail ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -52,12 +52,12 @@ export function VideoRow({
         </button>
 
         <button onClick={() => setOpen((o) => !o)} className="min-w-0 flex-1 text-left">
-          <p className={cn("truncate text-sm font-medium", watched && "text-muted-foreground line-through")}>
+          <p className={cn("line-clamp-3 text-sm font-medium sm:line-clamp-1", watched && "text-muted-foreground line-through")}>
             {video.title}
           </p>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">
-            {video.channel} · {formatDuration(video.durationSec)} ·{" "}
-            {formatViews(video.viewCount)} wyśw.
+          <p className="mt-0.5 text-xs text-muted-foreground sm:truncate">
+            {video.channel} · {formatDuration(video.durationSec)}
+            {video.viewCount > 0 && ` · ${formatViews(video.viewCount)} wyśw.`}
           </p>
         </button>
 

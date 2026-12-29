@@ -33,7 +33,13 @@ import {
   unsavePath,
 } from "@/lib/savedPaths";
 import { formatDuration } from "@/lib/utils";
-import type { Path } from "@/lib/types";
+import type { Level, Path } from "@/lib/types";
+
+const LEVEL_LABELS: Record<Level, string> = {
+  beginner: "początkujący",
+  intermediate: "średni",
+  advanced: "zaawansowany",
+};
 
 export default function PathPage() {
   const { id } = useParams<{ id: string }>();
@@ -207,13 +213,14 @@ export default function PathPage() {
         <>
           {path.mock && (
             <div className="mb-6 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
-              <strong>Tryb demo.</strong> To przykładowe dane. Dodaj klucze API
-              (Anthropic + YouTube), aby generować prawdziwe, spersonalizowane playlisty.
+              <strong>To jest demo.</strong> Filmy są prawdziwe, ale ścieżka powstała
+              wcześniej, więc Twoje odpowiedzi jej nie zmieniły. Pełna wersja układa ją od
+              nowa dla każdej osoby.
             </div>
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">{path.profile.level}</Badge>
+            <Badge variant="secondary">{LEVEL_LABELS[path.profile.level]}</Badge>
             <Badge variant="secondary">{path.profile.hoursPerWeek} h / tydzień</Badge>
             <Badge variant="secondary">~{formatDuration(totalSeconds)} materiału</Badge>
           </div>
@@ -320,43 +327,41 @@ export default function PathPage() {
             })}
           </div>
 
-          <div className="mt-12 space-y-6">
-            <h2 className="display text-2xl">Materiały do nauki</h2>
-            <ResourceSection
-              title="Artykuły naukowe"
-              icon={Newspaper}
-              items={path.resources.find((g) => g.kind === "article")?.items ?? []}
-            />
-            <ResourceSection
-              title="Podcasty"
-              icon={Mic}
-              items={path.resources.find((g) => g.kind === "podcast")?.items ?? []}
-            />
-            {!path.mock && (
-              <>
-                <ResourceSection
-                  title="Strony i blogi"
-                  icon={Globe}
-                  lazy={{
-                    pathId: id,
-                    skill: path.profile.skill,
-                    lang: path.profile.language,
-                    type: "website",
-                  }}
-                />
-                <ResourceSection
-                  title="Serie i kursy"
-                  icon={GraduationCap}
-                  lazy={{
-                    pathId: id,
-                    skill: path.profile.skill,
-                    lang: path.profile.language,
-                    type: "series",
-                  }}
-                />
-              </>
-            )}
-          </div>
+          {!path.mock && (
+            <div className="mt-12 space-y-6">
+              <h2 className="display text-2xl">Materiały do nauki</h2>
+              <ResourceSection
+                title="Artykuły naukowe"
+                icon={Newspaper}
+                items={path.resources.find((g) => g.kind === "article")?.items ?? []}
+              />
+              <ResourceSection
+                title="Podcasty"
+                icon={Mic}
+                items={path.resources.find((g) => g.kind === "podcast")?.items ?? []}
+              />
+              <ResourceSection
+                title="Strony i blogi"
+                icon={Globe}
+                lazy={{
+                  pathId: id,
+                  skill: path.profile.skill,
+                  lang: path.profile.language,
+                  type: "website",
+                }}
+              />
+              <ResourceSection
+                title="Serie i kursy"
+                icon={GraduationCap}
+                lazy={{
+                  pathId: id,
+                  skill: path.profile.skill,
+                  lang: path.profile.language,
+                  type: "series",
+                }}
+              />
+            </div>
+          )}
 
           <div className="mt-12 flex justify-center">
             <Link href="/">

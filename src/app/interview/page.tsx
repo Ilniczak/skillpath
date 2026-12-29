@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Wordmark } from "@/components/Wordmark";
 import { supabase } from "@/lib/supabase";
 import { useUser } from "@/hooks/useUser";
+import { DEMO, findDemoTopic } from "@/lib/demoTopics";
 import { cn } from "@/lib/utils";
 import { LEVELS, type InterviewQuestion, type LearnerProfile, type Level } from "@/lib/types";
 
@@ -61,7 +62,10 @@ export default function InterviewPage() {
   const router = useRouter();
   const { user, authEnabled } = useUser();
   const [skill, setSkill] = useState("");
-  const [language, setLanguage] = useState<"pl" | "en" | null>(null);
+  const [language, setLanguage] = useState<"pl" | "en" | null>(
+    // the prepared demo paths are in Polish, so there is nothing to choose
+    DEMO ? "pl" : null
+  );
   const [questions, setQuestions] = useState<InterviewQuestion[] | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
   const [step, setStep] = useState(0);
@@ -76,7 +80,7 @@ export default function InterviewPage() {
   // load the skill; bounce home if there isn't one
   useEffect(() => {
     const s = sessionStorage.getItem("skillpath:skill");
-    if (!s) {
+    if (!s || (DEMO && !findDemoTopic(s))) {
       router.replace("/");
       return;
     }
@@ -337,7 +341,9 @@ export default function InterviewPage() {
             Nauka: <span className="font-medium text-foreground">{skill}</span>
           </p>
           <p className="text-xs text-muted-foreground">
-            Każde pytanie możesz pominąć — im więcej odpowiesz, tym lepiej dobierzemy kurs.
+            {DEMO
+              ? "Każde pytanie możesz pominąć. W demo odpowiedzi nie zmieniają ścieżki."
+              : "Każde pytanie możesz pominąć — im więcej odpowiesz, tym lepiej dobierzemy kurs."}
           </p>
           {needsLogin && (
             <p className="text-xs text-muted-foreground">
@@ -445,13 +451,10 @@ function Generating({ skill, mock }: { skill: string; mock: boolean }) {
       </div>
       <div>
         <h2 className="text-xl font-semibold">Buduję Twoją ścieżkę: {skill}</h2>
-        <p className="mt-2 text-muted-foreground">{stages[i]}</p>
-      </div>
-      {mock && (
-        <p className="max-w-sm text-xs text-muted-foreground">
-          Tryb demo — dane przykładowe. Dodaj klucze API, aby generować prawdziwe playlisty.
+        <p className="mt-2 text-muted-foreground">
+          {mock ? "Otwieram gotową ścieżkę demo…" : stages[i]}
         </p>
-      )}
+      </div>
     </main>
   );
 }

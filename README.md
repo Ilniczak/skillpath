@@ -12,7 +12,8 @@ is in Polish; videos can be in Polish or English.*
 ## Wypróbuj u siebie
 
 Potrzebujesz Node.js 20.9 lub nowszego. Bez żadnych kluczy aplikacja działa w trybie demo: przejdziesz
-cały wywiad i zobaczysz gotową ścieżkę, tyle że na przykładowych danych.
+cały wywiad i dostaniesz jedną z czterech ścieżek przygotowanych wcześniej z prawdziwych filmów
+(Python, DaVinci Resolve, gitara, Excel). Odpowiedzi z wywiadu jeszcze jej nie zmieniają.
 
 ```bash
 git clone https://github.com/Ilniczak/skillpath.git
@@ -62,7 +63,8 @@ Prawdziwą ścieżkę może wygenerować tylko zalogowana osoba, więc Supabase 
 3. Logowanie przez Google włączysz w **Authentication → Providers**.
 
 Klucze Anthropic, YouTube i Upstash zostają na serwerze. Do przeglądarki trafiają tylko publiczne dane
-Supabase. `SKILLPATH_MOCK=1` wymusza tryb demo także wtedy, gdy klucze są ustawione.
+Supabase. `SKILLPATH_MOCK=1` włącza tryb demo także wtedy, gdy klucze są ustawione. Demo nie używa wtedy kont,
+bazy ani płatnych zapytań. Po zmianie tej wartości zbuduj aplikację od nowa.
 
 ## Limity
 

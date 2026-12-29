@@ -28,8 +28,8 @@ export const hasYouTube = env.youtubeKey.length > 0;
 export const hasRedis = env.upstashUrl.length > 0 && env.upstashToken.length > 0;
 
 /**
- * When true, the app serves realistic canned data instead of calling the
- * paid APIs. This lets the whole flow be clicked through before any keys
- * are configured.
+ * When true, the app serves the prepared paths from demo.ts: no paid APIs, no
+ * accounts and no database, even when their keys are set. next.config.ts passes
+ * the same answer to the browser.
  */
 export const MOCK_MODE = env.forceMock || !hasAnthropic || !hasYouTube;

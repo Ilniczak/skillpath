@@ -1,12 +1,12 @@
 import { Redis } from "@upstash/redis";
-import { env, hasRedis } from "./env";
+import { env, hasRedis, MOCK_MODE } from "./env";
 
 /**
- * Shared Upstash Redis client (null when not configured).
+ * Shared Upstash Redis client (null when not configured, and in demo mode).
  * When null, callers fall back to an in-process store — fine for local
  * dev and a single serverless instance, but NOT durable across restarts.
  */
-export const redis: Redis | null = hasRedis
+export const redis: Redis | null = hasRedis && !MOCK_MODE
   ? new Redis({ url: env.upstashUrl, token: env.upstashToken })
   : null;
 
